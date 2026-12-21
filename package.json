@@ -1,0 +1,19 @@
+{
+  "name": "retro-radio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Independent Retro Radio website and API",
+  "main": "server/server.js",
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node --watch server/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.2",
+    "express": "^5.1.0"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "Retro Radio",
+  "short_name": "Retro Radio",
+  "description": "Old Songs, Timeless Memories.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#211713",
+  "theme_color": "#211713",
+  "icons": [
+    {
+      "src": "./radio-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

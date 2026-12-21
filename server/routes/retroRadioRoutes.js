@@ -1,0 +1,241 @@
+const crypto = require("node:crypto");
+const express = require("express");
+const fs = require("node:fs");
+const { retroRadioFolderLibraryService } = require("../services/retroRadioFolderLibraryService");
+const { getFallbackCatalogue, FALLBACK_SONGS } = require("../services/retroRadioService");
+
+const router = express.Router();
+const listeners = new Map();
+let liveTrackIndex = 0;
+let liveStartedAt = Date.now();
+
+function cleanSessionKey(value) {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim();
+  return /^[a-zA-Z0-9_-]{16,64}$/.test(normalized) ? normalized : null;
+}
+
+function getLiveTrack() {
+  return FALLBACK_SONGS[liveTrackIndex % FALLBACK_SONGS.length];
+}
+
+function pruneListeners(now = Date.now()) {
+  for (const [key, seenAt] of listeners.entries()) {
+    if (now - seenAt > 2 * 60 * 1000) listeners.delete(key);
+  }
+}
+
+router.get("/catalog", async (req, res) => {
+  const category = typeof req.query.category === "string" ? req.query.category : null;
+  const fallback = getFallbackCatalogue();
+  const folderSongs = await retroRadioFolderLibraryService.listSongs();
+  const withFolderSources = folderSongs.map((song) => ({
+    ...song,
+    thumbnail: null,
+    audioSource: {
+      url: `/api/retro-radio/library/folder/audio/${song.id}`,
+      mimeType: song.musicMimeType,
+      license: {
+        verified: true,
+        reference: `local-music-folder:${song.filename}`,
+        permittedUsageModes: ["interactive", "on-demand"],
+        approvedTerritories: ["IN"],
+        territoryAuthorized: true,
+        validFrom: "2020-01-01T00:00:00Z",
+        validUntil: "2099-12-31T23:59:59Z"
+      }
+    }
+  }));
+  const catalogueSongs = [...fallback.songs, ...withFolderSources];
+  return res.json({
+    success: true,
+    source: fallback.source,
+    categories: fallback.categories,
+    songs: category
+      ? catalogueSongs.filter((song) => song.categories.includes(category))
+      : catalogueSongs
+  });
+});
+
+router.get("/library/events", (req, res) => {
+  res.set("Content-Type", "text/event-stream");
+  res.set("Cache-Control", "no-cache, no-transform");
+  res.set("Connection", "keep-alive");
+  res.flushHeaders();
+  res.write(`data: ${JSON.stringify({ revision: retroRadioFolderLibraryService.revision() })}\n\n`);
+  const unsubscribe = retroRadioFolderLibraryService.subscribe((revision) => {
+    res.write(`data: ${JSON.stringify({ revision })}\n\n`);
+  });
+  req.on("close", unsubscribe);
+});
+
+router.get("/library/folder/audio/:id", async (req, res) => {
+  try {
+    const song = await retroRadioFolderLibraryService.getSong(req.params.id);
+    if (!song) return res.status(404).json({ success: false, message: "Song not found." });
+    const stat = await fs.promises.stat(song.filePath);
+    res.set("Accept-Ranges", "bytes");
+    res.set("Cache-Control", "private, max-age=60");
+    res.set("Content-Type", song.musicMimeType);
+    res.set("Content-Disposition", "inline");
+    const range = req.headers.range;
+    if (!range) {
+      res.set("Content-Length", String(stat.size));
+      return fs.createReadStream(song.filePath).pipe(res);
+    }
+    const match = range.match(/^bytes=(\d*)-(\d*)$/);
+    if (!match) {
+      res.set("Content-Range", `bytes */${stat.size}`);
+      return res.status(416).end();
+    }
+    const start = match[1] ? Number(match[1]) : 0;
+    const end = match[2] ? Number(match[2]) : stat.size - 1;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || end >= stat.size) {
+      res.set("Content-Range", `bytes */${stat.size}`);
+      return res.status(416).end();
+    }
+    res.status(206);
+    res.set("Content-Length", String(end - start + 1));
+    res.set("Content-Range", `bytes ${start}-${end}/${stat.size}`);
+    return fs.createReadStream(song.filePath, { start, end }).pipe(res);
+  } catch (error) {
+    console.error("Retro Radio folder audio could not be served", { code: error?.code || "audio_unavailable" });
+    return res.status(500).json({ success: false, message: "The audio file is temporarily unavailable." });
+  }
+});
+
+router.get("/live", (req, res) => {
+  const now = Date.now();
+  pruneListeners(now);
+  const track = getLiveTrack();
+  res.json({
+    success: true,
+    station: "retro-radio-live",
+    track,
+    startedAt: new Date(liveStartedAt).toISOString(),
+    elapsedSeconds: Math.max(0, Math.floor((now - liveStartedAt) / 1000)),
+    listenerCount: listeners.size
+  });
+});
+
+router.post("/live/advance", (req, res) => {
+  const current = getLiveTrack();
+  const requestedTrackId = typeof req.body?.videoId === "string" ? req.body.videoId : null;
+  if (requestedTrackId && requestedTrackId !== current.id) {
+    return res.status(409).json({ success: false, message: "This track is no longer the live station track." });
+  }
+  liveTrackIndex = (liveTrackIndex + 1) % FALLBACK_SONGS.length;
+  liveStartedAt = Date.now();
+  res.json({ success: true, track: getLiveTrack(), startedAt: new Date(liveStartedAt).toISOString(), elapsedSeconds: 0 });
+});
+
+router.post("/listeners/heartbeat", (req, res) => {
+  const sessionKey = cleanSessionKey(req.body?.sessionKey) || crypto.randomBytes(24).toString("base64url");
+  const now = Date.now();
+  listeners.set(sessionKey, now);
+  pruneListeners(now);
+  res.set("Cache-Control", "no-store");
+  res.json({ success: true, sessionKey, listenerCount: listeners.size });
+});
+
+router.get("/discover", async (req, res) => {
+  const apiKey = process.env.YOUTUBE_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({
+      success: false,
+      code: "youtube_api_key_missing",
+      message: "YouTube Data API credentials are not configured."
+    });
+  }
+
+  const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  if (query.length < 2 || query.length > 100) {
+    return res.status(400).json({ success: false, message: "Provide a search query between 2 and 100 characters." });
+  }
+
+  const approvedChannels = new Set([
+    "T-Series",
+    "Sony Music India",
+    "YRF",
+    "Yash Raj Films",
+    "Saregama Music",
+    "Saregama GenY",
+    "Zee Music Company",
+    "Tips Official",
+    "Eros Now Music"
+  ]);
+
+  try {
+    const searchUrl = new URL("https://www.googleapis.com/youtube/v3/search");
+    searchUrl.searchParams.set("part", "snippet");
+    searchUrl.searchParams.set("type", "video");
+    searchUrl.searchParams.set("videoEmbeddable", "true");
+    searchUrl.searchParams.set("videoCategoryId", "10");
+    searchUrl.searchParams.set("relevanceLanguage", "hi");
+    searchUrl.searchParams.set("maxResults", "10");
+    searchUrl.searchParams.set("q", `${query} official full song`);
+    searchUrl.searchParams.set("key", apiKey);
+
+    const searchResponse = await fetch(searchUrl, { signal: AbortSignal.timeout(10000) });
+    if (!searchResponse.ok) {
+      return res.status(502).json({
+        success: false,
+        code: "youtube_api_unavailable",
+        message: "YouTube Data API could not complete the discovery request."
+      });
+    }
+    const searchBody = await searchResponse.json();
+    const results = (searchBody.items || []).filter((item) =>
+      item?.id?.videoId &&
+      approvedChannels.has(item?.snippet?.channelTitle)
+    );
+    if (!results.length) {
+      return res.json({ success: true, approvalRequired: true, suggestions: [] });
+    }
+
+    const videoUrl = new URL("https://www.googleapis.com/youtube/v3/videos");
+    videoUrl.searchParams.set("part", "snippet,contentDetails,status");
+    videoUrl.searchParams.set("id", results.map((item) => item.id.videoId).join(","));
+    videoUrl.searchParams.set("key", apiKey);
+    const videoResponse = await fetch(videoUrl, { signal: AbortSignal.timeout(10000) });
+    if (!videoResponse.ok) {
+      return res.status(502).json({
+        success: false,
+        code: "youtube_api_unavailable",
+        message: "YouTube Data API could not verify discovery metadata."
+      });
+    }
+    const videoBody = await videoResponse.json();
+    const suggestions = (videoBody.items || [])
+      .filter((item) =>
+        item?.status?.embeddable &&
+        item?.status?.uploadStatus === "processed" &&
+        approvedChannels.has(item?.snippet?.channelTitle) &&
+        !/shorts|lyrics|snippet|teaser/i.test(item?.snippet?.title || "")
+      )
+      .map((item) => ({
+        videoId: item.id,
+        title: item.snippet.title,
+        artist: item.snippet.channelTitle,
+        channelTitle: item.snippet.channelTitle,
+        thumbnail: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url || null,
+        duration: item.contentDetails?.duration || null,
+        sourceUrl: `https://www.youtube.com/watch?v=${item.id}`,
+        approvalRequired: true
+      }));
+    return res.json({ success: true, approvalRequired: true, suggestions });
+  } catch (error) {
+    return res.status(502).json({
+      success: false,
+      code: "youtube_api_unavailable",
+      message: "YouTube Data API discovery was unavailable."
+    });
+  }
+});
+module.exports = router;
+module.exports.pruneListeners = pruneListeners;
+module.exports.resetLiveStation = () => {
+  liveTrackIndex = 0;
+  liveStartedAt = Date.now();
+  listeners.clear();
+};

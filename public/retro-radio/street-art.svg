@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1050" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="900" y1="0" x2="900" y2="1000" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#80614B"/>
+      <stop offset=".48" stop-color="#A27A52"/>
+      <stop offset="1" stop-color="#403128"/>
+    </linearGradient>
+    <linearGradient id="road" x1="900" y1="590" x2="900" y2="1050" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#403129"/>
+      <stop offset="1" stop-color="#29211C"/>
+    </linearGradient>
+    <linearGradient id="shop" x1="393" y1="283" x2="393" y2="759" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#BE9864"/>
+      <stop offset="1" stop-color="#79563E"/>
+    </linearGradient>
+    <pattern id="brick" width="104" height="48" patternUnits="userSpaceOnUse">
+      <path d="M0 47.5h104M51.5 0v24M0 24h104M25 24v24" stroke="#38251D" stroke-opacity=".22"/>
+    </pattern>
+  </defs>
+  <g>
+    <path fill="url(#sky)" d="M0 0h1800v1050H0z"/>
+    <circle cx="1176" cy="238" r="58" fill="#D1AC75" fill-opacity=".44"/>
+    <path d="M0 354 111 279l85 37 134-95 119 95 120-64 143 101v297H0z" fill="#57372A" fill-opacity=".55"/>
+    <path d="m1088 364 134-92 112 58 124-126 90 61 125-85 127 119v356h-712z" fill="#4B3128" fill-opacity=".58"/>
+    <path d="M0 622h1800v428H0z" fill="url(#road)"/>
+    <path d="M0 640h1800v410H0z" fill="url(#brick)" opacity=".48"/>
+
+    <!-- Left-hand old bazaar storefront -->
+    <path d="M0 224h571v483H0z" fill="#77513B"/>
+    <path d="M0 224h571v483H0z" fill="url(#brick)" opacity=".6"/>
+    <path d="M31 277h463v431H31z" fill="url(#shop)"/>
+    <path d="M31 277h463v431H31z" fill="url(#brick)" opacity=".3"/>
+    <path d="M0 239h601v38H0z" fill="#38251F"/>
+    <path d="M14 267h570l-34 96H52z" fill="#A94032"/>
+    <path d="M34 281h529l-22 63H58z" fill="#DFB267"/>
+    <path d="M66 281v64m75-64v64m75-64v64m75-64v64m75-64v64m75-64v64m75-64v64" stroke="#8E4B32" stroke-width="5"/>
+    <path d="M94 381h337v279H94z" fill="#36251E"/>
+    <path d="M117 404h139v226H117zm157 0h134v226H274z" fill="#B78651"/>
+    <path d="M129 417h115v189H129zm157 0h109v189H286z" fill="#473127"/>
+    <path d="M187 418v188m155-188v188" stroke="#C8995E" stroke-opacity=".55" stroke-width="4"/>
+    <path d="M83 379h362v13H83z" fill="#DEB36B"/>
+    <path d="M183 455h94v110h-94z" fill="#6F422E"/>
+    <path d="M193 464h74v87h-74z" fill="#27201C"/>
+    <path d="M201 472h58v67h-58z" fill="#C3834B"/>
+    <path d="M203 479h54v49h-54z" fill="#35251F"/>
+    <circle cx="230" cy="504" r="17" fill="#D7A55C"/>
+    <path d="M218 504h24m-12-12v24" stroke="#573621" stroke-width="2"/>
+    <path d="M192 565h76v14h-76z" fill="#AF7143"/>
+    <path d="M214 381v-41m24 41v-41" stroke="#EDD2A5" stroke-width="4"/>
+    <path d="M31 674h463v28H31z" fill="#4B3126"/>
+    <path d="M0 707h577v27H0z" fill="#2F211B"/>
+
+    <!-- Opposite side: barber shop and balconies -->
+    <path d="M1299 194h501v536h-501z" fill="#6C4030"/>
+    <path d="M1318 209h482v491h-482z" fill="url(#brick)" opacity=".58"/>
+    <path d="M1402 247h326v222h-326z" fill="#B57D4A"/>
+    <path d="M1421 265h288v170h-288z" fill="#493027"/>
+    <path d="M1433 278h125v145h-125z" fill="#C58D50"/>
+    <path d="M1570 278h124v145h-124z" fill="#8C5437"/>
+    <path d="M1489 278v145m-37-107h55m63 0h106" stroke="#4E3327" stroke-width="4"/>
+    <path d="M1361 464h402v175h-402z" fill="#36251F"/>
+    <path d="M1382 485h145v132h-145zm163 0h195v132h-195z" fill="#BC8650"/>
+    <path d="M1398 500h111v99h-111zm164 0h163v99h-163z" fill="#442C23"/>
+    <path d="M1374 453h377v15h-377z" fill="#E0B56D"/>
+    <path d="M1340 641h414v35h-414z" fill="#39251F"/>
+    <path d="M1330 677h447v32h-447z" fill="#503226"/>
+    <path d="M1490 531h65v68h-65z" fill="#8D4731"/>
+    <path d="M1499 541h47v48h-47z" fill="#E2B567"/>
+    <path d="M1503 545h39v40h-39z" fill="#AC5139"/>
+    <path d="M1522 545v40" stroke="#F0D497" stroke-width="5"/>
+    <path d="M1295 235h507v14h-507z" fill="#3C2821"/>
+    <path d="M1338 249h433v14" stroke="#D3A35F" stroke-width="4"/>
+
+    <!-- Old telephone wires and amber bulbs -->
+    <path d="M0 139c270 49 371 5 584 30 242 28 426 5 682-20 177-17 329-19 534 22" stroke="#36251F" stroke-width="4"/>
+    <path d="M0 158c276 50 435 34 629 44 257 12 479-17 696-35 183-15 336-4 475 22" stroke="#3B2921" stroke-width="2"/>
+    <path d="M284 172v37m-9 4a9 9 0 1 0 18 0v-4h-18z" stroke="#F4CD81" stroke-width="3"/>
+    <path d="M804 178v37m-9 4a9 9 0 1 0 18 0v-4h-18z" stroke="#F4CD81" stroke-width="3"/>
+    <path d="M1250 159v37m-9 4a9 9 0 1 0 18 0v-4h-18z" stroke="#F4CD81" stroke-width="3"/>
+
+    <!-- Street pole, bicycle, and plant pots -->
+    <path d="M1080 259v437" stroke="#3B2A22" stroke-width="13"/>
+    <path d="M1050 260h83m-56-20h58m-70 20v58m82-58v44" stroke="#3B2A22" stroke-width="8" stroke-linecap="round"/>
+    <path d="M1120 325v53m-7 0a7 7 0 1 0 14 0v-9h-14z" stroke="#E8B967" stroke-width="3"/>
+    <path d="M728 738h42m65 0h63m-104-39 34 39 36-49 32 49m-80-4 11-35h39l9 35m-75-35h67" stroke="#26211D" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="760" cy="739" r="25" stroke="#27211D" stroke-width="5"/>
+    <circle cx="833" cy="739" r="25" stroke="#27211D" stroke-width="5"/>
+    <path d="M70 696h54l-9 60H80zm-8-7h70v8H62zm1641 5h53l-9 61h-35zm-7-7h67v8h-67z" fill="#7B4930"/>
+    <path d="M86 684c-13-31 13-34 8-59 24 11 26 31 16 42 21-4 29-20 29-31 18 26 7 48-5 48m1560 0c-13-31 13-34 8-59 24 11 26 31 16 42 21-4 29-20 29-31 18 26 7 48-5 48" fill="#5B7547"/>
+
+    <!-- Warm pavement glints -->
+    <path d="M494 779c171 23 369 29 554 4m-700 83c224 27 418 24 648-6m-636 93c203 17 377 12 567-9" stroke="#D6A368" stroke-opacity=".17" stroke-width="3" stroke-linecap="round"/>
+    <path d="M0 748h1800" stroke="#C68E53" stroke-opacity=".31" stroke-width="3"/>
+  </g>
+</svg>
