@@ -299,9 +299,9 @@ test("homepage is a single-player view with no visible playlist or collection co
 
 test("PWA shell no longer loads or caches a YouTube player", () => {
   assert.doesNotMatch(serviceWorker, /youtubeEmbed|youtube\.com|youtube-nocookie/i);
-  assert.match(serviceWorker, /audioSource\.js\?v=31/);
-  assert.match(serviceWorker, /radio\.js\?v=31/);
-  assert.match(serviceWorker, /retro-radio-shell-v31/);
+  assert.match(serviceWorker, /audioSource\.js\?v=32/);
+  assert.match(serviceWorker, /radio\.js\?v=32/);
+  assert.match(serviceWorker, /retro-radio-shell-v32/);
 });
 
 test("initial catalogue load selects and attempts a random playable song once", () => {
@@ -313,6 +313,11 @@ test("initial catalogue load selects and attempts a random playable song once", 
   assert.match(script, /error\?\.name === "NotAllowedError"/);
   assert.match(script, /playbackState\.textContent = "Tap to listen"/);
   assert.match(script, /autoplayPrompt\?\.addEventListener\("click"/);
+  assert.match(script, /requestPlayback\(true\)/);
+  assert.match(script, /let autoplayBlocked = false/);
+  assert.match(script, /if \(autoplayBlocked\) showAutoplayPrompt\(\)/);
+  assert.doesNotMatch(script, /setInterval\(.*requestPlayback/);
+  assert.doesNotMatch(script, /Playback permission was blocked/);
 });
 
 test("audio progress, buffering, error, and play events have native media handlers", () => {

@@ -183,7 +183,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   min-width: 0;
   padding: 8px 10px;
   border: 0;
-  overflow: hidden;
+  overflow: visible;
   border-radius: 18px;
   background:
     linear-gradient(112deg, rgba(255, 255, 255, .085) 0, transparent 22%),
@@ -436,19 +436,22 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 
 .autoplay-prompt {
   position: absolute;
+  z-index: 10;
   left: 50%;
-  bottom: -42px;
+  bottom: calc(100% + 12px);
   transform: translateX(-50%);
-  min-height: 34px;
+  min-height: 38px;
   margin-top: 10px;
-  padding: 7px 12px;
-  border: 1px solid rgba(201, 154, 98, .72);
-  border-radius: 2px;
+  padding: 9px 16px;
+  border: 1px solid rgba(201, 154, 98, .82);
+  border-radius: 999px;
   color: var(--paper);
-  background: rgba(28, 24, 19, .92);
+  background: linear-gradient(180deg, rgba(49, 43, 35, .98), rgba(24, 21, 18, .98));
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .08);
   cursor: pointer;
-  font: 500 11px/1.2 var(--copy-font);
-  letter-spacing: .02em;
+  font: 600 12px/1.2 var(--copy-font);
+  letter-spacing: .025em;
+  white-space: nowrap;
 }
 
 .autoplay-prompt[hidden] { display: none; }

@@ -21,12 +21,14 @@
   let currentSource = null;
   let feedbackTimer;
   let initialPlaybackAttempted = false;
+  let autoplayBlocked = false;
   const previousSongKey = "retroRadio.previousVisitSong";
   let loadingTimer = null;
 
   function showAutoplayPrompt() {
     if (!autoplayPrompt) return;
     autoplayPrompt.hidden = false;
+    autoplayPrompt.setAttribute("aria-label", "Tap to start listening");
     playbackState.textContent = "Tap to listen";
   }
 
@@ -171,10 +173,10 @@
     audioPlayer.src = source.url;
     audioPlayer.load();
     updateTransport();
-    if (autoplay) requestPlayback();
+    if (autoplay) requestPlayback(false);
   }
 
-  function requestPlayback() {
+  function requestPlayback(fromUserGesture = false) {
     if (!currentSource || !audioPlayer.getAttribute("src")) {
       showUnavailable(currentTrack, "Choose a playable track.");
       return;
@@ -194,15 +196,14 @@
           playIcon.innerHTML = '<path d="M8 5l11 7-11 7Z"/>';
           document.body.classList.remove("is-playing");
           if (error?.name === "NotAllowedError") {
+            autoplayBlocked = true;
             playbackState.textContent = "Tap to listen";
             showAutoplayPrompt();
           } else {
             playbackState.textContent = "Could not play";
             hideAutoplayPrompt();
+            announce("This audio file could not be played.");
           }
-          announce(error?.name === "NotAllowedError"
-            ? "Playback permission was blocked."
-            : "This audio file could not be played.");
           updateTransport();
         });
       }
@@ -219,7 +220,7 @@
     if (!currentSource) {
       announce("Choose a song from the collection.");
     } else if (audioPlayer.paused) {
-      requestPlayback();
+      requestPlayback(true);
     } else {
       audioPlayer.pause();
     }
@@ -227,13 +228,14 @@
 
   autoplayPrompt?.addEventListener("click", () => {
     hideAutoplayPrompt();
-    requestPlayback();
+    requestPlayback(true);
   });
 
   function navigate(direction) {
     const track = direction === "next" ? queue.next() : queue.previous();
     if (!track) return;
-    setCurrentTrack(track, true);
+    setCurrentTrack(track, false);
+    requestPlayback(true);
   }
 
   previousButton.addEventListener("click", () => navigate("previous"));
@@ -265,6 +267,7 @@
   audioPlayer.addEventListener("playing", () => {
     if (!currentSource) return;
     window.clearTimeout(loadingTimer);
+    autoplayBlocked = false;
     playbackState.textContent = "Now playing";
     document.body.classList.add("is-playing");
     hideAutoplayPrompt();
@@ -281,7 +284,10 @@
   audioPlayer.addEventListener("ended", () => {
     document.body.classList.remove("is-playing");
     const track = queue.next({ automatic: true });
-    if (track) setCurrentTrack(track, true);
+    if (track) {
+      setCurrentTrack(track, !autoplayBlocked);
+      if (autoplayBlocked) showAutoplayPrompt();
+    }
   });
   audioPlayer.addEventListener("error", () => {
     if (!currentTrack) return;
