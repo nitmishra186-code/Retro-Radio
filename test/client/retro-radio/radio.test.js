@@ -299,9 +299,9 @@ test("homepage is a single-player view with no visible playlist or collection co
 
 test("PWA shell no longer loads or caches a YouTube player", () => {
   assert.doesNotMatch(serviceWorker, /youtubeEmbed|youtube\.com|youtube-nocookie/i);
-  assert.match(serviceWorker, /audioSource\.js\?v=32/);
-  assert.match(serviceWorker, /radio\.js\?v=32/);
-  assert.match(serviceWorker, /retro-radio-shell-v32/);
+  assert.match(serviceWorker, /audioSource\.js\?v=33/);
+  assert.match(serviceWorker, /radio\.js\?v=33/);
+  assert.match(serviceWorker, /retro-radio-shell-v33/);
 });
 
 test("initial catalogue load selects and attempts a random playable song once", () => {

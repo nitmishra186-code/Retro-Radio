@@ -40,7 +40,7 @@ test("standalone root redirects to the preserved Retro Radio page and serves its
   const worker = await fetch(`${baseUrl}/retro-radio/sw.js`);
   assert.equal(worker.status, 200);
   const workerScript = await worker.text();
-  assert.match(workerScript, /retro-radio-shell-v32/);
+  assert.match(workerScript, /retro-radio-shell-v33/);
   assert.match(workerScript, /["']\.\/["']/);
 });
 
@@ -58,8 +58,7 @@ test("standalone catalogue returns all categories and preserves metadata-only sa
 
   const category = await fetch(`${baseUrl}/api/retro-radio/catalog?category=2010s-memories`);
   const filtered = await category.json();
-  assert.equal(filtered.songs.length, 4);
-  assert.ok(filtered.songs.every((song) => song.categories.includes("2010s-memories")));
+  assert.equal(filtered.songs.length, 0);
 });
 
 test("live radio and listener endpoints retain their existing contract", async () => {

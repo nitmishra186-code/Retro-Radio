@@ -68,12 +68,15 @@ test("Retro Radio fallback catalogue is curated and deduplicated", () => {
   assert.ok(catalogue.songs.every((song) => song.sourceName && song.sourceUrl && song.availability === "available"));
 });
 
-test("Retro Radio catalogue endpoint falls back without a database or radio tables", async () => {
+test("Retro Radio catalogue is authoritative to the local folder and has no metadata fallbacks", async () => {
   const response = await request("/catalog", "GET");
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.success, true);
-  assert.equal(response.body.source, "verified-static-catalogue");
-  assert.ok(response.body.songs.length >= 5);
+  assert.equal(response.body.source, "folder-library");
+  assert.ok(response.body.songs.every((song) => song.folderSource === true));
+  assert.ok(response.body.songs.every((song) => typeof song.filename === "string"));
+  assert.equal(new Set(response.body.songs.map((song) => song.filename)).size, response.body.songs.length);
+  assert.equal(response.headers["Cache-Control"], "no-store");
 
   const categories = getFallbackCatalogue().categories;
   assert.equal(categories.length, 14);

@@ -29,27 +29,36 @@ router.get("/catalog", async (req, res) => {
   const category = typeof req.query.category === "string" ? req.query.category : null;
   const fallback = getFallbackCatalogue();
   const folderSongs = await retroRadioFolderLibraryService.listSongs();
-  const withFolderSources = folderSongs.map((song) => ({
-    ...song,
-    thumbnail: null,
-    audioSource: {
-      url: `/api/retro-radio/library/folder/audio/${song.id}`,
-      mimeType: song.musicMimeType,
-      license: {
-        verified: true,
-        reference: `local-music-folder:${song.filename}`,
-        permittedUsageModes: ["interactive", "on-demand"],
-        approvedTerritories: ["IN"],
-        territoryAuthorized: true,
-        validFrom: "2020-01-01T00:00:00Z",
-        validUntil: "2099-12-31T23:59:59Z"
+  const seenFilenames = new Set();
+  const withFolderSources = folderSongs
+    .filter((song) => {
+      const filenameKey = song.filename.trim().toLocaleLowerCase();
+      if (seenFilenames.has(filenameKey)) return false;
+      seenFilenames.add(filenameKey);
+      return true;
+    })
+    .map((song) => ({
+      ...song,
+      thumbnail: null,
+      audioSource: {
+        url: `/api/retro-radio/library/folder/audio/${song.id}`,
+        mimeType: song.musicMimeType,
+        license: {
+          verified: true,
+          reference: `local-music-folder:${song.filename}`,
+          permittedUsageModes: ["interactive", "on-demand"],
+          approvedTerritories: ["IN"],
+          territoryAuthorized: true,
+          validFrom: "2020-01-01T00:00:00Z",
+          validUntil: "2099-12-31T23:59:59Z"
+        }
       }
-    }
-  }));
-  const catalogueSongs = [...fallback.songs, ...withFolderSources];
+    }));
+  const catalogueSongs = withFolderSources;
+  res.set("Cache-Control", "no-store");
   return res.json({
     success: true,
-    source: fallback.source,
+    source: "folder-library",
     categories: fallback.categories,
     songs: category
       ? catalogueSongs.filter((song) => song.categories.includes(category))
