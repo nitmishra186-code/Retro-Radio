@@ -15,8 +15,56 @@
   const rainButton = document.getElementById("rain-toggle");
   const feedback = document.getElementById("live-feedback");
   const autoplayPrompt = document.getElementById("autoplay-prompt");
+  const nowPlaying = document.getElementById("now-playing");
+  const communityChat = document.getElementById("community-chat");
+  const nowPlayingToggle = document.getElementById("now-playing-toggle");
+  const heroListen = document.getElementById("hero-listen");
+  const nowPlayingClose = document.getElementById("now-playing-close");
+  const nowPlayingBackdrop = document.getElementById("now-playing-backdrop");
+  const nowTitle = document.getElementById("now-title");
+  const nowArtist = document.getElementById("now-artist");
+  const nowElapsed = document.getElementById("now-elapsed");
+  const nowDuration = document.getElementById("now-duration");
+  const nowSeek = document.getElementById("now-seek-control");
+  const nowVolume = document.getElementById("now-volume-control");
+  const nowPlay = document.getElementById("now-play");
+  const nowPlayIcon = document.getElementById("now-play-icon");
+  const nowPrevious = document.getElementById("now-previous");
+  const nowNext = document.getElementById("now-next");
+  const nowQueueButton = document.getElementById("now-queue-button");
+  const queueButton = document.getElementById("queue-button");
+  const catalogueDrawer = document.getElementById("catalogue-drawer");
+  const queueClose = document.getElementById("queue-close");
+  const catalogueSearch = document.getElementById("catalogue-search");
+  const catalogueList = document.getElementById("catalogue-list");
+  const visualizer = document.getElementById("audio-visualizer");
   const queue = window.RetroRadioQueue.createRadioQueue();
+  const worldGrid = document.getElementById("world-grid");
+  const footerWorldLinks = document.getElementById("footer-world-links");
+  const worldSelect = document.getElementById("world-select");
+  const libraryResults = document.getElementById("library-results");
+  const libraryCategories = document.getElementById("library-categories");
+  const librarySearch = document.getElementById("library-search");
+  const historyList = document.getElementById("history-list");
+  const favouritesList = document.getElementById("favourites-list");
+  document.getElementById("copyright-year").textContent = String(new Date().getFullYear());
   let songs = [];
+  let catalogueSignature = null;
+  let catalogueStatus = "loading";
+  let historyIds = [];
+  let favouriteIds = [];
+  try { historyIds = JSON.parse(localStorage.getItem("retroRadio.history") || "[]").filter((id) => typeof id === "string").slice(0, 20); favouriteIds = JSON.parse(localStorage.getItem("retroRadio.favourites") || "[]").filter((id) => typeof id === "string"); } catch { /* Empty local library is fine when storage is unavailable. */ }
+  let categories = [];
+  let selectedCategory = "all";
+  const worlds = [
+    { id: "desi-market", name: "Desi Market", note: "Warm shop lights and old street songs", art: "market" },
+    { id: "rainy-evening", name: "Rainy Evening", note: "A quiet walk beneath the monsoon sky", art: "rain" },
+    { id: "night-drive", name: "Night Drive", note: "Headlights, long roads, and soft echoes", art: "drive" },
+    { id: "radio-room", name: "90s Radio Room", note: "Analog warmth and familiar voices", art: "room" },
+    { id: "safar", name: "Safar", note: "Let the evening miles roll by", art: "safar" },
+    { id: "golden-memories", name: "Golden Memories", note: "A little amber light, a lot of nostalgia", art: "golden" },
+    { id: "city-nights", name: "City Nights", note: "The city glows after the rain", art: "city" }
+  ];
   let currentTrack = null;
   let currentSource = null;
   let feedbackTimer;
@@ -24,6 +72,10 @@
   let autoplayBlocked = false;
   const previousSongKey = "retroRadio.previousVisitSong";
   let loadingTimer = null;
+  let audioContext = null;
+  let audioAnalyser = null;
+  let audioSource = null;
+  let visualizerFrame = null;
 
   function showAutoplayPrompt() {
     if (!autoplayPrompt) return;
@@ -65,6 +117,27 @@
     setRainMode(rainButton.getAttribute("aria-pressed") !== "true", true);
   });
 
+  function setWorld(id, persist = true) {
+    const world = worlds.find((item) => item.id === id) || worlds[0];
+    const apply = () => {
+      document.body.dataset.world = world.id;
+      if (worldSelect) worldSelect.value = world.id;
+      worldGrid?.querySelectorAll?.("[data-world-choice]").forEach((button) => {
+        const selected = button.dataset.worldChoice === world.id;
+        button.setAttribute("aria-pressed", String(selected));
+        button.classList.toggle("is-selected", selected);
+      });
+    };
+    if (persist && document.startViewTransition) {
+      try { document.startViewTransition(apply); } catch { apply(); }
+    } else apply();
+    if (persist) { try { window.localStorage.setItem("retroRadio.world", world.id); } catch {} }
+  }
+  let savedWorld = "desi-market";
+  try { savedWorld = window.localStorage.getItem("retroRadio.world") || savedWorld; } catch {}
+  worldSelect?.addEventListener("change", () => setWorld(worldSelect.value));
+  setWorld(savedWorld, false);
+
   function formatTime(seconds) {
     if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
     const whole = Math.floor(seconds);
@@ -81,6 +154,186 @@
     })[character]);
   }
 
+  function openNowPlaying() {
+    if (!nowPlaying) return;
+    closeCatalogue();
+    nowPlaying.classList.add("is-open");
+    nowPlaying.setAttribute("aria-hidden", "false");
+    if (nowPlayingToggle) nowPlayingToggle.setAttribute("aria-expanded", "true");
+    nowPlayingClose?.focus();
+  }
+
+  function closeNowPlaying() {
+    if (!nowPlaying) return;
+    nowPlaying.classList.remove("is-open");
+    nowPlaying.setAttribute("aria-hidden", "true");
+    if (nowPlayingToggle) nowPlayingToggle.setAttribute("aria-expanded", "false");
+    nowPlayingToggle?.focus();
+  }
+
+  function openCatalogue() {
+    if (!catalogueDrawer) return;
+    closeNowPlaying();
+    catalogueDrawer.classList.add("is-open");
+    catalogueDrawer.setAttribute("aria-hidden", "false");
+    if (queueButton) queueButton.setAttribute("aria-expanded", "true");
+    renderCatalogue(catalogueSearch?.value || "");
+    queueClose?.focus();
+  }
+
+  function closeCatalogue() {
+    if (!catalogueDrawer) return;
+    catalogueDrawer.classList.remove("is-open");
+    catalogueDrawer.setAttribute("aria-hidden", "true");
+    if (queueButton) queueButton.setAttribute("aria-expanded", "false");
+    (queueReturnFocus?.isConnected ? queueReturnFocus : queueButton)?.focus();
+  }
+
+  let queueReturnFocus = null;
+
+  function renderCatalogue(filter) {
+    if (!catalogueList || typeof catalogueList.replaceChildren !== "function") return;
+    const query = String(filter || "").trim().toLocaleLowerCase();
+    const snapshot = queue.getSnapshot();
+    const matches = snapshot.tracks.filter((track) => {
+      if (!query) return true;
+      return `${track.title || ""} ${track.artist || ""} ${track.filename || ""}`
+        .toLocaleLowerCase()
+        .includes(query);
+    });
+    catalogueList.replaceChildren();
+    if (!matches.length) {
+      const empty = document.createElement("div");
+      empty.className = "catalogue-empty";
+      empty.textContent = "No matching songs";
+      catalogueList.appendChild(empty);
+      return;
+    }
+    for (const track of matches) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "catalogue-item";
+      if (snapshot.current?.id === track.id) item.classList.add("is-current");
+      item.title = `${track.title} — ${track.artist || "Retro Radio Collection"}`;
+      item.setAttribute("aria-label", `${snapshot.current?.id === track.id ? "Now playing: " : "Play "}${track.title} by ${track.artist || "Retro Radio Collection"}`);
+      item.innerHTML = `
+        <span class="catalogue-item-art" aria-hidden="true">RR</span>
+        <span class="catalogue-item-copy">
+          <strong>${escapeHtml(track.title)}</strong>
+          <span>${escapeHtml(track.artist || "Retro Radio Collection")}</span>
+        </span>
+        <span class="catalogue-item-play" aria-hidden="true">${snapshot.current?.id === track.id ? "II" : "Play"}</span>
+      `;
+      item.addEventListener("click", () => {
+        const selected = queue.select(track.id);
+        if (selected) setCurrentTrack(selected, true);
+        closeCatalogue();
+      });
+      catalogueList.appendChild(item);
+    }
+  }
+
+  function renderWorlds() {
+    if (!worldGrid || typeof worldGrid.replaceChildren !== "function") return;
+    worldGrid.replaceChildren();
+    footerWorldLinks?.replaceChildren?.();
+    for (const world of worlds) {
+      const button = document.createElement("button"); button.type = "button"; button.className = `world-card world-art-${world.art}`; button.dataset.worldChoice = world.id;
+      button.innerHTML = `<span class="world-card-top"><span class="world-icon" aria-hidden="true">◉</span><span class="world-index">RETRO RADIO WORLD</span></span><strong>${escapeHtml(world.name)}</strong><span class="world-note">${escapeHtml(world.note)}</span><span class="world-enter">Tune into this world <span aria-hidden="true">↗</span></span>`;
+      button.addEventListener("click", () => setWorld(world.id));
+      worldGrid.appendChild(button);
+      if (footerWorldLinks && typeof footerWorldLinks.appendChild === "function") { const link = document.createElement("a"); link.href = `#worlds`; link.textContent = world.name; link.addEventListener("click", () => setWorld(world.id)); footerWorldLinks.appendChild(link); }
+    }
+    setWorld(document.body.dataset.world || "desi-market", false);
+  }
+  function renderCategoryFilters() {
+    if (!libraryCategories || typeof libraryCategories.replaceChildren !== "function") return;
+    const available = categories.filter((category) => songs.some((song) => song.categories?.includes(category.slug)));
+    libraryCategories.replaceChildren();
+    for (const category of [{ slug: "all", name: "All songs" }, ...available]) {
+      const button = document.createElement("button"); button.type = "button"; button.className = "category-chip";
+      button.textContent = category.name; button.setAttribute("aria-pressed", String(selectedCategory === category.slug));
+      button.addEventListener("click", () => { selectedCategory = category.slug; renderCategoryFilters(); renderLibrary(selectedCategory); });
+      libraryCategories.appendChild(button);
+    }
+  }
+  function renderLibrary(categorySlug = selectedCategory) {
+    if (!libraryResults || typeof libraryResults.replaceChildren !== "function") return;
+    const query = String(librarySearch?.value || "").trim().toLocaleLowerCase();
+    const matches = songs.filter((song) => (!categorySlug || song.categories?.includes(categorySlug)) && (!query || `${song.title} ${song.artist} ${song.filename}`.toLocaleLowerCase().includes(query)));
+    libraryResults.replaceChildren();
+    if (!matches.length) { const p = document.createElement("p"); p.className = "subtle"; p.textContent = query ? "No songs match that search." : catalogueStatus === "loading" ? "Loading the local music collection…" : catalogueStatus === "offline" ? "The music collection is temporarily unavailable." : "No playable tracks in this category yet."; libraryResults.appendChild(p); return; }
+    for (const song of matches) {
+      const row = document.createElement("article"); row.className = "library-row";
+      const select = document.createElement("button"); select.type = "button"; select.className = "library-song-select";
+      select.setAttribute("aria-label", `Play ${song.title} by ${song.artist || "Retro Radio Collection"}`);
+      select.innerHTML = `<span class="library-disc" aria-hidden="true">♫</span><span class="library-song-copy"><strong>${escapeHtml(song.title)}</strong><small>${escapeHtml(song.artist || "Retro Radio Collection")}</small></span><span class="library-play" aria-hidden="true">Play</span>`;
+      select.addEventListener("click", () => { queue.select(song.id); setCurrentTrack(song, true); });
+      const favourite = document.createElement("button"); favourite.type = "button"; favourite.className = "library-favourite";
+      const isFavourite = favouriteIds.includes(song.id);
+      favourite.setAttribute("aria-label", `${isFavourite ? "Remove" : "Add"} ${song.title} ${isFavourite ? "from" : "to"} favourites`);
+      favourite.setAttribute("aria-pressed", String(isFavourite)); favourite.textContent = isFavourite ? "♥" : "♡";
+      favourite.addEventListener("click", () => { favouriteIds = favouriteIds.includes(song.id) ? favouriteIds.filter((id) => id !== song.id) : [...favouriteIds, song.id]; try { window.localStorage.setItem("retroRadio.favourites", JSON.stringify(favouriteIds)); } catch {} renderLibrary(categorySlug); renderPersonalLists(); });
+      row.append(select, favourite); libraryResults.appendChild(row);
+    }
+  }
+  librarySearch?.addEventListener("input", () => renderLibrary(selectedCategory));
+  function renderPersonalLists() {
+    if (!historyList || !favouritesList || typeof historyList.replaceChildren !== "function" || typeof favouritesList.replaceChildren !== "function") return;
+    const renderRows = (target, ids, empty) => { target.replaceChildren(); const tracks = ids.map((id) => songs.find((song) => song.id === id)).filter(Boolean); if (!tracks.length) { const p = document.createElement("p"); p.className = "subtle"; p.textContent = empty; target.append(p); return; } for (const song of tracks) { const row = document.createElement("button"); row.type = "button"; row.className = "personal-song"; row.innerHTML = `<strong>${escapeHtml(song.title)}</strong><small>${escapeHtml(song.artist || "Retro Radio Collection")}</small>`; row.addEventListener("click", () => { queue.select(song.id); setCurrentTrack(song, true); }); target.append(row); } };
+    renderRows(historyList, historyIds, "Your recent tracks will appear here."); renderRows(favouritesList, favouriteIds, "Tap the heart beside a song to save it.");
+  }
+
+  function startVisualizer() {
+    if (!visualizer || typeof visualizer.querySelectorAll !== "function") return;
+    if (!audioAnalyser) {
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        audioContext = audioContext || new AudioContext();
+        audioSource = audioSource || audioContext.createMediaElementSource(audioPlayer);
+        audioAnalyser = audioContext.createAnalyser();
+        audioAnalyser.fftSize = 64;
+        audioAnalyser.smoothingTimeConstant = .82;
+        audioSource.connect(audioAnalyser);
+        audioAnalyser.connect(audioContext.destination);
+      } catch (error) {
+        audioAnalyser = null;
+      }
+    }
+    if (audioContext?.state === "suspended") {
+      void audioContext.resume();
+    }
+    if (!audioAnalyser) return;
+    if (visualizerFrame) return;
+    const values = new Uint8Array(audioAnalyser.frequencyBinCount);
+    const bars = Array.from(visualizer.querySelectorAll("span"));
+    const draw = () => {
+      if (audioPlayer.paused) {
+        visualizerFrame = null;
+        bars.forEach((bar) => { bar.style.height = ""; });
+        return;
+      }
+      audioAnalyser.getByteFrequencyData(values);
+      bars.forEach((bar, index) => {
+        const value = values[Math.min(values.length - 1, index * 2)];
+        bar.style.height = `${Math.max(5, Math.round((value / 255) * 18))}px`;
+      });
+      visualizerFrame = window.requestAnimationFrame(draw);
+    };
+    visualizerFrame = window.requestAnimationFrame(draw);
+  }
+
+  function stopVisualizer() {
+    if (visualizerFrame) {
+      window.cancelAnimationFrame(visualizerFrame);
+      visualizerFrame = null;
+    }
+    if (visualizer && typeof visualizer.querySelectorAll === "function") {
+      visualizer.querySelectorAll("span").forEach((bar) => { bar.style.height = ""; });
+    }
+  }
+
   function getSource(track) {
     return window.RetroRadioAudioSource.getAuthorizedAudioSource(track, window.location.origin);
   }
@@ -90,10 +343,14 @@
     const position = audioPlayer.currentTime;
     elapsedTime.textContent = formatTime(position);
     durationTime.textContent = formatTime(duration);
+    if (nowElapsed) nowElapsed.textContent = formatTime(position);
+    if (nowDuration) nowDuration.textContent = formatTime(duration);
     if (Number.isFinite(duration) && duration > 0) {
       seekControl.value = String(Math.min(100, (position / duration) * 100));
+      if (nowSeek) nowSeek.value = String(Math.min(100, (position / duration) * 100));
     }
     seekControl.disabled = !currentSource || !Number.isFinite(duration) || duration <= 0;
+    if (nowSeek) nowSeek.disabled = !currentSource || !Number.isFinite(duration) || duration <= 0;
   }
 
   function updateTransport() {
@@ -104,6 +361,10 @@
     nextButton.disabled = !hasTrack || snapshot.tracks.length < 2 || !snapshot.canNext;
     playButton.setAttribute("aria-label", audioPlayer.paused ? "Play" : "Pause");
     playIcon.innerHTML = audioPlayer.paused
+      ? '<path d="M8 5l11 7-11 7Z"/>'
+      : '<path d="M7 5h4v14H7Zm7 0h4v14h-4Z"/>';
+    if (nowPlay) nowPlay.setAttribute("aria-label", audioPlayer.paused ? "Play" : "Pause");
+    if (nowPlayIcon) nowPlayIcon.innerHTML = audioPlayer.paused
       ? '<path d="M8 5l11 7-11 7Z"/>'
       : '<path d="M7 5h4v14H7Zm7 0h4v14h-4Z"/>';
   }
@@ -164,8 +425,12 @@
     audioPlayer.pause();
     currentTrack = track;
     currentSource = source;
+    trackTitle.title = `${track.title} — ${track.artist || "Retro Radio Collection"}`;
+    if (nowTitle) nowTitle.title = `${track.title} — ${track.artist || "Retro Radio Collection"}`;
     trackTitle.textContent = track.title;
     trackArtist.textContent = track.artist || "Retro Radio Collection";
+    if (nowTitle) nowTitle.textContent = track.title;
+    if (nowArtist) nowArtist.textContent = track.artist || "Retro Radio Collection";
     playbackState.textContent = "Ready";
     seekControl.value = "0";
     elapsedTime.textContent = "0:00";
@@ -249,6 +514,48 @@
 
   volumeControl.addEventListener("input", () => {
     audioPlayer.volume = Number(volumeControl.value) / 100;
+    if (nowVolume) nowVolume.value = volumeControl.value;
+    if (nowVolume) nowVolume.value = volumeControl.value;
+  });
+
+  nowPlayingToggle?.addEventListener("click", openNowPlaying);
+  heroListen?.addEventListener("click", openNowPlaying);
+  nowPlayingClose?.addEventListener("click", closeNowPlaying);
+  nowPlayingBackdrop?.addEventListener("click", closeNowPlaying);
+  queueButton?.addEventListener("click", (event) => { queueReturnFocus = event.currentTarget; openCatalogue(); });
+  nowQueueButton?.addEventListener("click", (event) => { queueReturnFocus = event.currentTarget; openCatalogue(); });
+  queueClose?.addEventListener("click", closeCatalogue);
+  catalogueSearch?.addEventListener("input", () => renderCatalogue(catalogueSearch.value));
+
+  nowSeek?.addEventListener("input", () => {
+    if (!currentSource || !Number.isFinite(audioPlayer.duration) || audioPlayer.duration <= 0) return;
+    audioPlayer.currentTime = (Number(nowSeek.value) / 100) * audioPlayer.duration;
+    seekControl.value = nowSeek.value;
+    updateProgress();
+  });
+
+  nowVolume?.addEventListener("input", () => {
+    audioPlayer.volume = Number(nowVolume.value) / 100;
+    volumeControl.value = nowVolume.value;
+  });
+
+  nowPlay?.addEventListener("click", () => {
+    if (audioPlayer.paused) requestPlayback(true);
+    else audioPlayer.pause();
+  });
+  nowPrevious?.addEventListener("click", () => navigate("previous"));
+  nowNext?.addEventListener("click", () => navigate("next"));
+  document.addEventListener("keydown", (event) => {
+    if (communityChat?.classList.contains?.("is-open")) return;
+    const activeDialog = catalogueDrawer?.classList.contains?.("is-open") ? catalogueDrawer : nowPlaying?.classList.contains?.("is-open") ? nowPlaying : null;
+    if (!activeDialog) return;
+    if (event.key === "Escape") { if (activeDialog === catalogueDrawer) closeCatalogue(); else closeNowPlaying(); return; }
+    if (event.key !== "Tab" || typeof activeDialog.querySelectorAll !== "function") return;
+    const focusable = [...activeDialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')].filter((element) => element.getClientRects().length);
+    if (!focusable.length) return;
+    const first = focusable[0]; const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   });
 
   audioPlayer.addEventListener("loadstart", () => {
@@ -266,10 +573,14 @@
   });
   audioPlayer.addEventListener("playing", () => {
     if (!currentSource) return;
+    historyIds = [currentTrack.id, ...historyIds.filter((id) => id !== currentTrack.id)].slice(0, 20);
+    try { window.localStorage.setItem("retroRadio.history", JSON.stringify(historyIds)); } catch {}
+    renderPersonalLists();
     window.clearTimeout(loadingTimer);
     autoplayBlocked = false;
     playbackState.textContent = "Now playing";
     document.body.classList.add("is-playing");
+    startVisualizer();
     hideAutoplayPrompt();
     playIcon.innerHTML = '<path d="M7 5h4v14H7Zm7 0h4v14h-4Z"/>';
     updateTransport();
@@ -278,11 +589,13 @@
     if (!currentSource || audioPlayer.ended) return;
     playbackState.textContent = "Paused";
     document.body.classList.remove("is-playing");
+    stopVisualizer();
     playIcon.innerHTML = '<path d="M8 5l11 7-11 7Z"/>';
     updateTransport();
   });
   audioPlayer.addEventListener("ended", () => {
     document.body.classList.remove("is-playing");
+    stopVisualizer();
     const track = queue.next({ automatic: true });
     if (track) {
       setCurrentTrack(track, !autoplayBlocked);
@@ -307,14 +620,31 @@
       if (result?.success !== true || !Array.isArray(result.songs)) {
         throw new Error("catalog_response_invalid");
       }
+      catalogueStatus = "ready";
       const selectedId = currentTrack?.id || null;
-      songs = result.songs.filter((song) =>
+      categories = Array.isArray(result.categories) ? result.categories : [];
+      const nextSongs = result.songs.filter((song) =>
         song.folderSource === true &&
         typeof song.id === "string" &&
         Boolean(getSource(song))
       );
-      queue.setTracks(songs);
-      if (selectedId) queue.select(selectedId);
+      const nextSignature = JSON.stringify([
+        categories.map((category) => [category.slug, category.name]),
+        nextSongs.map((song) => [song.id, song.title, song.artist, song.categories, getSource(song)?.url])
+      ]);
+      const catalogueChanged = nextSignature !== catalogueSignature;
+      songs = nextSongs;
+      const musicCount = document.getElementById("music-count");
+      if (musicCount) musicCount.textContent = String(songs.length);
+      if (catalogueChanged) {
+        catalogueSignature = nextSignature;
+        queue.setTracks(songs);
+        if (!categories.some((category) => category.slug === selectedCategory)) selectedCategory = "all";
+        renderCategoryFilters();
+        renderPersonalLists();
+        renderLibrary();
+        if (selectedId) queue.select(selectedId);
+      }
       if (selectedId && songs.some((song) => song.id === selectedId)) {
         const selected = songs.find((song) => song.id === selectedId);
         if (selected && currentTrack?.id === selectedId) currentTrack = selected;
@@ -329,15 +659,19 @@
         }
       }
       updateTransport();
+      renderCatalogue(catalogueSearch?.value || "");
     } catch (error) {
       console.error("Retro Radio catalogue failed", { message: error?.message || "unknown" });
-      songs = [];
-      queue.clear();
-      showUnavailable(null, "The music collection could not be loaded.");
+      if (!songs.length) {
+        catalogueStatus = "offline";
+        showUnavailable(null, "The music collection could not be loaded.");
+        renderCategoryFilters(); renderLibrary(); renderPersonalLists();
+      } else announce("The catalogue could not refresh; your current queue is still available.");
     }
   }
 
   audioPlayer.volume = Number(volumeControl.value) / 100;
+  renderWorlds();
   loadCatalogue();
   const catalogueTimer = window.setInterval(loadCatalogue, 10000);
   window.addEventListener("beforeunload", () => window.clearInterval(catalogueTimer));

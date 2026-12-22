@@ -1,14 +1,17 @@
-const CACHE_NAME = "retro-radio-shell-v33";
+const CACHE_NAME = "retro-radio-shell-v37";
 const SHELL_FILES = [
   "./",
-  "./index.html?v=33",
-  "./radio.css?v=33",
-  "./radioQueue.js?v=33",
-  "./audioSource.js?v=33",
-  "./radio.js?v=33",
-  "./pwa.js?v=33",
-  "./rainy-market-background.png",
+  "./index.html?v=37",
+  "./radio.css?v=37",
+  "./radioQueue.js?v=37",
+  "./audioSource.js?v=37",
+  "./radio.js?v=37",
+  "./community.js?v=2",
+  "./privacy.html",
+  "./terms.html",
+  "./pwa.js?v=37",
   "./rainy-street.svg",
+  "./street-art.svg",
   "./assets/rainy-night-market-reflections.png",
   "./radio-icon.svg",
   "./manifest.webmanifest"

@@ -1,41 +1,46 @@
 # Feature Stability
 
-Updated: 2026-12-19
+Updated: 2026-12-22
 
-This register describes the verified scope of the standalone Retro Radio project. Statuses do not imply production readiness.
+This register records the verified standalone project scope. Browser layout is not marked visually verified because a usable browser capture runtime was unavailable in this session.
 
-## Standalone startup and HTTP API — COMPLETE
+## Catalogue and local audio — VERIFIED
 
-- **Verified scope:** The independent server starts on the default loopback port `5180`; `/api/health`, `/retro-radio/`, and the catalogue endpoint respond. The catalogue contains 14 category records, five metadata records, and every valid MP3/WAV in `music/`.
-- **Evidence:** `npm start` logged `http://localhost:5180/retro-radio/`; HTTP probes returned health success and page status 200; `npm test` passed 28/28 tests.
-- **Remaining limits:** Catalogue fallback and live listener state are process-local. No database or production deployment is configured.
+- The authoritative folder library contains 36 MP3 files. Audio files remain in `music/` and were not changed.
+- The API returns 14 category records plus the 36 folder tracks.
+- Focused HTTP coverage verifies a 32-byte request returns `206 Partial Content` and a matching `Content-Range` header.
+- Native audio, queue, previous/next, seek, volume and end-of-track tests pass.
+- Playback was tested by existing unit harnesses; a real-browser playback session was not captured in this session.
 
-## Responsive homepage, browsing, and Rain Mode — PARTIAL
+## Player and personal library — CODE AND UNIT VERIFIED
 
-- **Verified scope:** The existing English listening page retains its background, branding, compact player, and Rain Mode behavior. The frontend renders all 14 catalogue categories, filters songs locally when a category changes, and displays an empty-category message.
-- **Evidence:** Focused frontend tests cover all-category rendering, category switching, empty categories, metadata-only entries, and Rain Mode state.
-- **Remaining limits:** Live polling UI remains out of scope. Folder scanning derives artist/title metadata only where the filename provides useful text.
+- One native audio element remains the playback source; queue and Now Playing controls share the existing queue/player.
+- Search and category chips filter playable local tracks. Favourites and the 20 most recently played tracks are saved in browser local storage.
+- Catalogue polling now leaves the current queue/shuffle/history state intact when the returned track list is unchanged.
+- Responsive layout rules cover the 360 px compact player and narrow drawer sizing. Visual review at the requested viewport matrix is still pending.
 
-## PWA shell caching — PARTIAL
+## Radio Worlds and Rain Mode — CODE AND UNIT VERIFIED
 
-- **Verified scope:** The service worker continues to precache the launch URL and static shell under cache `retro-radio-shell-v16`.
-- **Evidence:** The HTML, styles, queue/player scripts, manifest, and artwork remain in the shell precache list.
-- **Remaining limits:** Catalogue and live APIs need network access. The platform-specific install prompt and a full offline listening workflow were not verified.
+- Seven named worlds update the actual background scene and palette and persist the selected world in local storage. Scene selection does not call the audio element or queue; View Transitions are used where supported, with an immediate fallback.
+- The normal site no longer uses the prior market wallpaper with another brand’s sign. That file remains preserved on disk, but it is not in the active scene or service-worker precache.
+- Rain Mode remains a separate toggle and does not call or reset playback.
+- Existing original artwork is reused with different crops and colour treatments; separate new photographic artwork for each world was not generated.
 
-## Catalogue, queue, and live endpoints — PARTIAL
+## Community Chat — API TESTED, PROCESS LOCAL
 
-- **Verified scope:** The fallback preserves 14 categories and five metadata-only songs. Category selection, empty states, verified-track queueing, previous/next navigation, and automatic next-track handling are connected to the existing player and queue.
-- **Evidence:** Focused frontend and queue tests cover category selection, queue additions, metadata-only rejection, player controls, and ended-track progression; route tests check filtering for every category.
-- **Remaining limits:** The configured database is not used by the standalone app. No current catalogue entry has a verified playable source; favourites persistence, queue editing, and live polling remain out of scope.
+- Server-Sent Events provide live chat messages and connected-client presence for the current Node process.
+- Message validation, per-session rate limits, link rejection, reporting, admin-only moderation/removal and pinned announcements are covered by HTTP tests.
+- Admin access requires `RETRO_RADIO_ADMIN_TOKEN` on the server. Messages and reports clear when the process restarts; counts are not aggregated across multiple server instances.
+- Chat has not been exercised in a real browser session during this audit.
 
-## Authorized audio playback — BLOCKED FOR CATALOGUE
+## Policies, creator and PWA — ROUTE/STATIC CHECKED
 
-- **Verified scope:** The UI only enables playback after the existing source validator confirms interactive rights, territory, validity, and supported MIME type. Metadata-only songs remain disabled.
-- **Evidence:** Focused tests exercise source gating and player events with explicitly injected test-only audio metadata.
-- **Remaining limits:** The real fallback catalogue still has no authorized audio file or stream. Production playback cannot be claimed until a rights-cleared source is supplied and tested.
+- Privacy and Terms pages match current local storage and in-memory chat behavior.
+- The supplied Instagram link appears in the creator and footer sections. No email address is published.
+- PWA cache version is `retro-radio-shell-v37` and includes the current chat client and policy pages. Offline catalogue/audio behavior is not provided.
 
-## Source backup and project separation — COMPLETE
+## Validation evidence and limits
 
-- **Verified scope:** The dated backup contains 32 inventoried source files; every matching original file has the same SHA-256 hash. The standalone runtime has only Express and dotenv as direct dependencies and no ExamPLATFORM references in its server, public assets, or package manifest.
-- **Evidence:** SHA-256 comparison of all 32 backup entries; `npm ls --depth=0`; focused search for ExamPLATFORM, database, and auth runtime dependencies returned no matches.
-- **Remaining limits:** ExamPLATFORM already had a large dirty/untracked worktree during the task. This verification covers the 32 backed-up files and the standalone runtime, not a clean baseline for every unrelated repository file.
+- The full existing suite passed **41/41 tests** using a project-local `TEMP`/`TMP` directory. The original watcher failure came from Windows denying a rename in its sandbox-managed temp directory; the test itself was not skipped or weakened.
+- Screenshot capture could not run: no browser automation package/browser connector is available, and the installed Edge launch shim produced no screenshot output. No visual verification is claimed.
+- No GitHub push or deployment was made.

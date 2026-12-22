@@ -25,20 +25,27 @@ Open [http://localhost:5180/retro-radio/](http://localhost:5180/retro-radio/). T
 - `server/services/retroRadioService.js`: the original 14-category, five-song static fallback catalogue.
 - `server/data/retroRadio90sPendingCatalogue.json`: preserved 90s candidate metadata, still marked unverified and not publishable.
 - `test/` and `server/services/*.test.js`: copied focused UI/queue/catalogue checks and standalone HTTP integration tests.
+- `docs/PREMIUM_AUDIT_BASELINE.md` and `docs/retro-radio-pre-premium-baseline.zip`: pre-audit Git state, song count, and rollback snapshot of prior uncommitted work.
 
 The standalone app has no ExamPLATFORM imports, database connection, login/session dependency, uploader, or database migrations. `GET /api/retro-radio/catalog` combines the static fallback with every valid MP3/WAV directly inside `music/`. Files are neither moved nor modified. The API preserves `/live`, `/live/advance`, `/listeners/heartbeat`, and `/discover`. Live state and listener counts remain process-local.
 
 ## Browsing and playback scope
 
-The existing visual identity and native player layout are retained. The homepage now reads the category list from the catalogue API, lets users switch between all 14 categories without reloading, and displays the matching songs with empty-category states. Metadata-only entries remain browseable but are visibly marked and cannot be selected for playback. Only tracks that pass the existing documented-rights and audio-format checks can enter the queue.
+The native player layout is retained. The page provides seven persistent Radio Worlds that switch only the bundled scene artwork and colour palette, plus a separate searchable library with filters for categories containing playable local tracks. Metadata-only fallback entries are not offered as playable music. Only tracks that pass the existing rights and audio-format checks can enter the queue. No remote font is fetched; typography uses Segoe UI/system UI with Georgia and system serif fallbacks to avoid font loading shifts.
 
-Selecting a folder track queues and plays it directly from the original file; previous/next navigation, seek, volume, favourites, queue editing, shuffle/repeat, and automatic next-track handling use the existing native player and queue module. The five fallback YouTube entries remain metadata-only and cannot be played.
+Selecting a folder track queues and plays it directly from the original file; previous/next navigation, seek, volume, browser-saved favourites and listening history, queue editing, shuffle/repeat, and automatic next-track handling use the existing native player and queue module. The queue remains the sole playback source. Current tracks in the music library get a separate keyboard-accessible favourite control.
 
-The server watches `music/`, refreshes its catalogue after filesystem changes, and performs a safe periodic rescan. The browser refreshes the catalogue on a bounded poll and through server-sent catalogue events.
+The server watches `music/`, refreshes its catalogue after filesystem changes, and performs a safe periodic rescan. The browser refreshes the catalogue on a bounded poll and through server-sent catalogue events. It leaves the queue intact when a catalogue poll returns the same tracks, so routine refreshes do not reset shuffle/history or replace the current queue.
 
 The original frontend has no YouTube IFrame player. The existing optional discovery endpoint still queries the official YouTube Data API when configured, but returned candidates require separate review and are not playback sources.
 
-The PWA service worker registers under `/retro-radio/` and precaches the launch URL and static shell (cache `retro-radio-shell-v16`). The cached page shell can render without the catalogue API, but browsing still requires a network connection; native OS installation prompts were not tested.
+## Community chat
+
+Community Chat uses the existing Express server and Server-Sent Events; it does not require an external provider or a separate service fee. Its messages, reports, rate-limit counters, and connected-client count live in the Node process memory and reset when the process restarts. Counts reflect event streams connected to that process and do not aggregate across multiple server instances. Public messages are rate limited per temporary browser session and network address, and links are rejected. Reports are kept in memory for the current process. Admins can review the current chat and reports at `/api/retro-radio/chat/moderation`, remove a message with `DELETE /api/retro-radio/chat/messages/:id`, and post or pin announcements at `/api/retro-radio/chat/announcements`. These endpoints require `RETRO_RADIO_ADMIN_TOKEN` on the server and a matching bearer token; never place this value in browser code or source control. There is no admin UI; an authorized operator can use the protected API endpoints.
+
+The Privacy Policy and Terms pages describe these current behaviors. The creator's Instagram profile was supplied by the owner and is linked on the homepage. No email address is published.
+
+The PWA service worker registers under `/retro-radio/` and precaches the launch URL, static shell, community chat client, and policy pages (cache `retro-radio-shell-v37`). The cached page shell can render without the catalogue API, but browsing still requires a network connection; native OS installation prompts were not tested.
 
 ## Tests
 

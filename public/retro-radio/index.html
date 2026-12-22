@@ -8,7 +8,7 @@
     <title>Retro Radio — Old Songs, Timeless Memories.</title>
     <link rel="icon" href="./radio-icon.svg" type="image/svg+xml">
     <link rel="manifest" href="./manifest.webmanifest">
-    <link rel="stylesheet" href="./radio.css?v=33">
+    <link rel="stylesheet" href="./radio.css?v=37">
   </head>
   <body data-theme="street">
     <div class="scene" aria-hidden="true"></div>
@@ -16,7 +16,7 @@
     <div class="scene-shade" aria-hidden="true"></div>
     <div class="rain-layer" id="rain-layer" aria-hidden="true"></div>
 
-    <main class="radio-page">
+    <main class="radio-page" id="top">
       <header class="topbar">
         <a class="wordmark" href="./" aria-label="Retro Radio home">
           <span class="wordmark-icon" aria-hidden="true">
@@ -24,20 +24,35 @@
           </span>
           <span class="wordmark-copy"><strong>RETRO RADIO</strong><small>Old Songs, Timeless Memories.</small></span>
         </a>
-        <button class="rain-toggle" id="rain-toggle" type="button" aria-pressed="false">
+        <div class="header-tools">
+          <label class="world-select-label" for="world-select">Radio World
+            <select id="world-select" aria-label="Choose a Radio World"><option value="desi-market">Desi Market</option><option value="rainy-evening">Rainy Evening</option><option value="night-drive">Night Drive</option><option value="radio-room">90s Radio Room</option><option value="safar">Safar</option><option value="golden-memories">Golden Memories</option><option value="city-nights">City Nights</option></select>
+          </label>
+          <button class="rain-toggle" id="rain-toggle" type="button" aria-pressed="false">
           <span class="rain-symbol" aria-hidden="true">☂</span>
           <span>Rain Mode</span>
-        </button>
+          </button>
+        </div>
       </header>
+
+      <section class="listening-hero" aria-labelledby="listen-heading">
+        <div class="hero-copy">
+          <p class="eyebrow">RETRO RADIO · A LISTENING ROOM</p>
+          <h2 id="listen-heading">Let the old songs<br>find their way home.</h2>
+          <p>Warm streets. Familiar voices. A little more time with the music you love.</p>
+          <div class="hero-actions"><button class="hero-listen" id="hero-listen" type="button">Open the Music Box <span aria-hidden="true">↗</span></button><a href="#music-library">Browse the collection</a></div>
+        </div>
+        <span class="hero-side-note" aria-hidden="true">OLD SONGS · TIMELESS MEMORIES</span>
+      </section>
 
       <section class="radio-layout" aria-label="Retro Radio music player">
         <article class="player" aria-label="Music player">
-          <div class="player-art" aria-hidden="true">
+          <button class="player-art" id="now-playing-toggle" type="button" aria-label="Open Now Playing" aria-expanded="false">
             <div class="record">
               <div class="record-grooves"></div>
               <div class="record-center"><span>RR</span></div>
             </div>
-          </div>
+          </button>
 
           <div class="player-middle">
             <div class="player-copy">
@@ -69,6 +84,9 @@
               <span class="sr-only">Volume</span>
               <input id="volume-control" type="range" min="0" max="100" value="65" aria-label="Volume">
             </label>
+            <button class="queue-button" id="queue-button" type="button" aria-label="Open song queue" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 12h12M4 18h8"/><path d="m17 15 4 3-4 3Z"/></svg>
+            </button>
           </div>
 
           <button class="autoplay-prompt" id="autoplay-prompt" type="button" hidden>
@@ -80,12 +98,111 @@
 
       </section>
 
+      <section class="worlds section-card" id="worlds">
+        <p class="eyebrow">TUNE INTO A MOOD</p><h2>Radio Worlds</h2>
+        <p class="section-lede">Seven scenes for the songs you love. Your choice is saved on this device.</p>
+        <div class="world-grid" id="world-grid" aria-label="Choose a Radio World"></div>
+      </section>
+      <section class="library-section section-card" id="music-library">
+        <p class="eyebrow">THE MUSIC BOX · <span id="music-count">—</span> TRACKS</p><h2>Music Library</h2>
+        <label class="library-search"><span class="sr-only">Search the music library</span><span aria-hidden="true">⌕</span><input id="library-search" type="search" placeholder="Search songs and artists"></label>
+        <div class="library-categories" id="library-categories" aria-label="Filter music by category"></div>
+        <div class="library-results" id="library-results" aria-live="polite"><p class="subtle">Songs load from the local library.</p></div>
+      </section>
+      <section class="listening-section section-card" id="your-listening"><p class="eyebrow">YOUR SIDE OF THE DIAL</p><h2>Listening History &amp; Favourites</h2><p class="section-lede">Saved on this browser. Start a track or mark a favourite to build your own shelf.</p><div class="listening-columns"><div><h3>Recently played</h3><div id="history-list" class="personal-list"></div></div><div><h3>Favourite songs</h3><div id="favourites-list" class="personal-list"></div></div></div></section>
+      <section class="about-section section-card" id="about"><p class="eyebrow">A LITTLE ABOUT US</p><h2>About Retro Radio</h2><p>Retro Radio is a listening room for the songs that stay with us. Pick a mood, settle into the sound, and let the rainy street lights glow.</p><p class="credits-note">Audio comes from the configured local library. Titles and artist details are shown from available file-name metadata, so credits may be incomplete. Recordings remain the property of their rights holders; this independent site does not grant reuse rights. Contact the creator about credit corrections or removal requests.</p></section>
+      <section class="creator-section section-card" id="connect"><p class="eyebrow">KEEP IN TOUCH</p><h2>Connect with the Creator</h2><p class="creator-name">itsanshumannn</p><p>Notes, ideas, and thoughtful feedback are welcome.</p><a class="creator-instagram" href="https://www.instagram.com/itsanshumannn?avpt=MTczNTZjem94b2ZkYw==" target="_blank" rel="noopener noreferrer" aria-label="Visit itsanshumannn on Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.8" r=".8"/></svg><span>Instagram</span><strong>@itsanshumannn</strong></a><p class="contact-note">Use the verified profile to contact the creator. An email address has not been published.</p></section>
+      <footer class="site-footer">
+        <a class="footer-mark" href="#top" aria-label="Retro Radio, back to top">RETRO RADIO<span>Old Songs, Timeless Memories.</span></a>
+        <div class="footer-columns"><nav aria-label="Main navigation"><h2>Explore</h2><a href="#worlds">Radio Worlds</a><div class="footer-world-links" id="footer-world-links"></div><a href="#music-library">Music Library</a><a href="#about">About</a></nav><nav aria-label="Creator links"><h2>Connect</h2><a href="#connect">Contact the Creator</a><a class="instagram-footer" href="https://www.instagram.com/itsanshumannn?avpt=MTczNTZjem94b2ZkYw==" target="_blank" rel="noopener noreferrer">Instagram · @itsanshumannn</a></nav><nav aria-label="Policies"><h2>Information</h2><a href="./privacy.html">Privacy Policy</a><a href="./terms.html">Terms of Service</a></nav></div>
+        <p class="footer-legal">Music credits are shown from available local file-name metadata and may be incomplete. Recordings remain with their respective rights holders; Retro Radio does not grant reuse rights and is not affiliated with any artist or label.</p>
+        <p class="copyright">© <span id="copyright-year"></span> Retro Radio</p>
+      </footer>
+
+      <aside class="now-playing" id="now-playing" role="dialog" aria-modal="true" aria-label="Now Playing" aria-hidden="true">
+        <button class="now-playing-backdrop" id="now-playing-backdrop" type="button" aria-label="Close Now Playing"></button>
+          <div class="now-playing-panel">
+          <header class="now-playing-header">
+            <span>Now Playing</span>
+            <div class="now-header-actions">
+              <button class="panel-close" id="now-queue-button" type="button" aria-label="Open song queue">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 12h12M4 18h8"/><path d="m17 15 4 3-4 3Z"/></svg>
+              </button>
+              <button class="panel-close" id="now-playing-close" type="button" aria-label="Close Now Playing">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+              </button>
+            </div>
+          </header>
+          <div class="now-playing-art" aria-hidden="true">
+            <div class="now-record">
+              <div class="now-record-grooves"></div>
+              <div class="now-record-center"><span>RR</span></div>
+            </div>
+          </div>
+          <div class="now-playing-copy">
+            <h2 id="now-title">Retro Radio</h2>
+            <p id="now-artist">Retro Radio Collection</p>
+          </div>
+          <div class="audio-visualizer" id="audio-visualizer" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="now-progress">
+            <span id="now-elapsed">0:00</span>
+            <input id="now-seek-control" type="range" min="0" max="100" value="0" disabled aria-label="Now Playing track progress">
+            <span id="now-duration">0:00</span>
+          </div>
+          <div class="now-controls">
+            <button class="now-transport" id="now-previous" type="button" aria-label="Previous track">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 6l-9 6 9 6Z"/></svg>
+            </button>
+            <button class="now-play" id="now-play" type="button" aria-label="Play">
+              <svg id="now-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7Z"/></svg>
+            </button>
+            <button class="now-transport" id="now-next" type="button" aria-label="Next track">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 6l9 6-9 6Z"/></svg>
+            </button>
+          </div>
+          <label class="now-volume">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9Zm12 0c1 1 1.5 2 1.5 3S17 14 16 15"/></svg>
+            <input id="now-volume-control" type="range" min="0" max="100" value="65" aria-label="Now Playing volume">
+          </label>
+        </div>
+      </aside>
+
+      <aside class="catalogue-drawer" id="catalogue-drawer" role="dialog" aria-modal="true" aria-label="Song Queue" aria-hidden="true">
+        <header class="catalogue-header">
+          <div>
+            <span>Retro Radio</span>
+            <h2>Song Queue</h2>
+          </div>
+          <button class="panel-close" id="queue-close" type="button" aria-label="Close song queue">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <label class="catalogue-search">
+          <span class="sr-only">Search songs</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
+          <input id="catalogue-search" type="search" placeholder="Search the 36 songs">
+        </label>
+        <div class="catalogue-list" id="catalogue-list" role="list"></div>
+      </aside>
+
       <p class="live-feedback" id="live-feedback" role="status" aria-live="polite"></p>
     </main>
 
-    <script src="./radioQueue.js?v=33" defer></script>
-    <script src="./audioSource.js?v=33" defer></script>
-    <script src="./radio.js?v=33" defer></script>
-    <script src="./pwa.js?v=33" defer></script>
+    <button class="chat-fab" id="chat-open" type="button" aria-expanded="false" aria-controls="community-chat"><span aria-hidden="true">✦</span> Community Chat <b id="chat-count">—</b></button>
+    <aside class="chat-window" id="community-chat" role="dialog" aria-modal="true" aria-labelledby="chat-title" aria-hidden="true">
+      <header class="chat-head"><div><p class="eyebrow">RETRO RADIO COMMUNITY</p><h2 id="chat-title">Live Chat</h2><span class="chat-status" id="chat-status" aria-live="polite">Connecting…</span></div><button class="chat-close" id="chat-close" aria-label="Close chat" type="button">×</button></header>
+      <div class="chat-name-row"><label for="chat-name">Your display name</label><input id="chat-name" maxlength="32" placeholder="Choose a name"></div>
+      <div class="chat-messages" id="chat-messages" aria-live="polite"><p class="chat-loading">Loading the conversation…</p></div>
+      <form class="chat-compose" id="chat-form"><label class="sr-only" for="chat-text">Message</label><input id="chat-text" maxlength="500" placeholder="Share a kind thought…" required><button type="submit">Send</button></form><p class="chat-hint" id="chat-hint">Be kind. Links are disabled. Report messages that need review.</p>
+    </aside>
+
+    <script src="./radioQueue.js?v=37" defer></script>
+    <script src="./audioSource.js?v=37" defer></script>
+    <script src="./radio.js?v=37" defer></script>
+    <script src="./community.js?v=2" defer></script>
+    <script src="./pwa.js?v=37" defer></script>
   </body>
 </html>

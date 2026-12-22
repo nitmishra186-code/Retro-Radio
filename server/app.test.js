@@ -40,7 +40,7 @@ test("standalone root redirects to the preserved Retro Radio page and serves its
   const worker = await fetch(`${baseUrl}/retro-radio/sw.js`);
   assert.equal(worker.status, 200);
   const workerScript = await worker.text();
-  assert.match(workerScript, /retro-radio-shell-v33/);
+  assert.match(workerScript, /retro-radio-shell-v37/);
   assert.match(workerScript, /["']\.\/["']/);
 });
 
@@ -52,9 +52,15 @@ test("standalone catalogue returns all categories and preserves metadata-only sa
   assert.equal(result.success, true);
   assert.equal(result.categories.length, 14);
   assert.ok(result.songs.length >= 5);
-  assert.ok(result.songs.filter((song) => song.folderSource).length >= 1);
+  assert.equal(result.songs.filter((song) => song.folderSource).length, 36);
   assert.ok(result.songs.filter((song) => song.folderSource)
     .every((song) => song.audioSource?.url?.includes("/library/folder/audio/")));
+
+  const firstFolderSong = result.songs.find((song) => song.folderSource);
+  const range = await fetch(`${baseUrl}${firstFolderSong.audioSource.url}`, { headers: { Range: "bytes=0-31" } });
+  assert.equal(range.status, 206);
+  assert.match(range.headers.get("content-range"), /^bytes 0-31\/\d+$/);
+  assert.equal((await range.arrayBuffer()).byteLength, 32);
 
   const category = await fetch(`${baseUrl}/api/retro-radio/catalog?category=2010s-memories`);
   const filtered = await category.json();
@@ -93,6 +99,59 @@ test("live radio and listener endpoints retain their existing contract", async (
   assert.equal(stale.status, 409);
 });
 
+test("community chat validates messages and protects moderation and pinned announcements", async () => {
+  const sessionKey = "chat_test_session_123456789";
+  const messageResponse = await fetch(`${baseUrl}/api/retro-radio/chat/messages`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionKey, name: "Listener", text: "Hello from the room" })
+  });
+  assert.equal(messageResponse.status, 201);
+  const message = (await messageResponse.json()).message;
+  assert.equal(message.name, "Listener");
+  assert.equal(typeof message.at, "string");
+
+  const invalid = await fetch(`${baseUrl}/api/retro-radio/chat/messages`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionKey, name: "", text: "" })
+  });
+  assert.equal(invalid.status, 400);
+  const links = await fetch(`${baseUrl}/api/retro-radio/chat/messages`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionKey, name: "Listener", text: "www.example.com" })
+  });
+  assert.equal(links.status, 400);
+  const reservedName = await fetch(`${baseUrl}/api/retro-radio/chat/messages`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionKey, name: "Retro Radio", text: "hello" })
+  });
+  assert.equal(reservedName.status, 400);
+  assert.equal((await fetch(`${baseUrl}/api/retro-radio/chat/moderation`)).status, 403);
+
+  const previousToken = process.env.RETRO_RADIO_ADMIN_TOKEN;
+  process.env.RETRO_RADIO_ADMIN_TOKEN = "test-only-admin-secret";
+  try {
+    const headers = { Authorization: "Bearer test-only-admin-secret", "Content-Type": "application/json" };
+    const report = await fetch(`${baseUrl}/api/retro-radio/chat/reports`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionKey, messageId: message.id })
+    });
+    assert.equal(report.status, 201);
+    const announcement = await fetch(`${baseUrl}/api/retro-radio/chat/announcements`, {
+      method: "POST", headers,
+      body: JSON.stringify({ text: "A pinned note", pinned: true })
+    });
+    assert.equal(announcement.status, 201);
+    assert.equal((await announcement.json()).message.pinned, true);
+    const moderation = await fetch(`${baseUrl}/api/retro-radio/chat/moderation`, { headers });
+    assert.equal((await moderation.json()).reports[0].messageId, message.id);
+    const removed = await fetch(`${baseUrl}/api/retro-radio/chat/messages/${message.id}`, { method: "DELETE", headers });
+    assert.equal(removed.status, 200);
+  } finally {
+    if (previousToken === undefined) delete process.env.RETRO_RADIO_ADMIN_TOKEN;
+    else process.env.RETRO_RADIO_ADMIN_TOKEN = previousToken;
+  }
+});
+
 test("cancelled uploader routes are not present in the independent app", async () => {
   const response = await fetch(`${baseUrl}/api/retro-radio/admin/uploads`, { method: "POST" });
   assert.equal(response.status, 404);
@@ -100,4 +159,13 @@ test("cancelled uploader routes are not present in the independent app", async (
     success: false,
     message: "API endpoint not found."
   });
+});
+
+test("policy pages are served with their current policy headings", async () => {
+  const privacy = await fetch(`${baseUrl}/retro-radio/privacy.html`);
+  const terms = await fetch(`${baseUrl}/retro-radio/terms.html`);
+  assert.equal(privacy.status, 200);
+  assert.match(await privacy.text(), /Privacy Policy/);
+  assert.equal(terms.status, 200);
+  assert.match(await terms.text(), /Terms of Service/);
 });

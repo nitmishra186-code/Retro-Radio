@@ -6,6 +6,12 @@ const { getFallbackCatalogue, FALLBACK_SONGS } = require("../services/retroRadio
 
 const router = express.Router();
 const listeners = new Map();
+const chatClients = new Set();
+const chatMessages = [];
+const chatReports = new Map();
+const chatRates = new Map();
+const CHAT_LIMIT = 100;
+const CHAT_WINDOW_MS = 60_000;
 let liveTrackIndex = 0;
 let liveStartedAt = Date.now();
 
@@ -24,6 +30,94 @@ function pruneListeners(now = Date.now()) {
     if (now - seenAt > 2 * 60 * 1000) listeners.delete(key);
   }
 }
+
+function safeChatText(value, max) {
+  return typeof value === "string" ? value.normalize("NFKC").replace(/[<>\u0000-\u001f\u007f]/g, "").trim().slice(0, max) : "";
+}
+function broadcastChat(event, payload) {
+  const frame = `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;
+  for (const client of chatClients) client.write(frame);
+}
+function withinChatRate(key, maximum = 6) {
+  const now = Date.now();
+  const recent = (chatRates.get(key) || []).filter((stamp) => now - stamp < CHAT_WINDOW_MS);
+  if (recent.length >= maximum) return false;
+  recent.push(now); chatRates.set(key, recent); return true;
+}
+function isChatAdmin(req) {
+  const configured = process.env.RETRO_RADIO_ADMIN_TOKEN;
+  const supplied = typeof req.get("authorization") === "string" ? req.get("authorization").replace(/^Bearer\s+/i, "") : "";
+  const suppliedBytes = Buffer.from(supplied);
+  const configuredBytes = Buffer.from(configured || "");
+  return Boolean(configured) && suppliedBytes.length === configuredBytes.length && crypto.timingSafeEqual(suppliedBytes, configuredBytes);
+}
+
+router.get("/chat/events", (req, res) => {
+  res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+  res.flushHeaders();
+  chatClients.add(res);
+  res.write(`event: snapshot\ndata: ${JSON.stringify({ messages: chatMessages.slice(-CHAT_LIMIT), online: chatClients.size })}\n\n`);
+  broadcastChat("presence", { online: chatClients.size });
+  const keepAlive = setInterval(() => res.write(": keepalive\n\n"), 20_000);
+  req.on("close", () => { clearInterval(keepAlive); chatClients.delete(res); broadcastChat("presence", { online: chatClients.size }); });
+});
+
+router.post("/chat/messages", (req, res) => {
+  const name = safeChatText(req.body?.name, 32);
+  const text = safeChatText(req.body?.text, 500);
+  const session = cleanSessionKey(req.body?.sessionKey);
+  if (!name || !text || !session) return res.status(400).json({ success: false, message: "Enter a display name and a message." });
+  if (/^retro\s*radio$/i.test(name)) return res.status(400).json({ success: false, message: "That display name is reserved for announcements." });
+  if (text.length < 1 || /(?:https?:\/\/|www\.|[\w-]+\.(?:com|net|org|io|in|co|dev|app)\b)/i.test(text)) return res.status(400).json({ success: false, message: "Links and empty messages are not allowed." });
+  const networkKey = `network:${req.ip || req.socket?.remoteAddress || "unknown"}`;
+  if (!withinChatRate(session) || !withinChatRate(networkKey, 30)) return res.status(429).json({ success: false, message: "Please wait a moment before sending another message." });
+  const message = { id: crypto.randomUUID(), name, text, at: new Date().toISOString(), kind: "message" };
+  chatMessages.push(message); if (chatMessages.length > CHAT_LIMIT) chatMessages.shift();
+  broadcastChat("message", message);
+  return res.status(201).json({ success: true, message });
+});
+
+router.post("/chat/reports", (req, res) => {
+  const session = cleanSessionKey(req.body?.sessionKey);
+  const messageId = safeChatText(req.body?.messageId, 64);
+  if (!session || !chatMessages.some((message) => message.id === messageId)) return res.status(400).json({ success: false, message: "That message cannot be reported." });
+  const reports = chatReports.get(messageId) || new Set(); reports.add(session); chatReports.set(messageId, reports);
+  return res.status(201).json({ success: true });
+});
+
+router.get("/chat/moderation", (req, res) => {
+  if (!isChatAdmin(req)) return res.status(403).json({ success: false, message: "Admin permission is not available." });
+  const reports = [...chatReports.entries()].filter(([, sessions]) => sessions.size).map(([messageId, sessions]) => ({ messageId, reportCount: sessions.size }));
+  return res.json({ success: true, messages: chatMessages.slice(-CHAT_LIMIT), reports });
+});
+
+router.delete("/chat/messages/:id", (req, res) => {
+  if (!isChatAdmin(req)) return res.status(403).json({ success: false, message: "Admin permission is not available." });
+  const index = chatMessages.findIndex((message) => message.id === req.params.id);
+  if (index < 0) return res.status(404).json({ success: false, message: "Message not found." });
+  const [removed] = chatMessages.splice(index, 1);
+  chatReports.delete(removed.id);
+  broadcastChat("remove", { id: removed.id });
+  return res.json({ success: true });
+});
+
+router.post("/chat/announcements", (req, res) => {
+  if (!isChatAdmin(req)) return res.status(403).json({ success: false, message: "Admin permission is not available." });
+  const text = safeChatText(req.body?.text, 500);
+  if (!text) return res.status(400).json({ success: false, message: "Announcement text is required." });
+  const message = { id: crypto.randomUUID(), name: "Retro Radio", text, at: new Date().toISOString(), kind: "announcement", pinned: req.body?.pinned === true };
+  if (message.pinned) {
+    for (const existing of chatMessages) {
+      if (existing.kind === "announcement" && existing.pinned) {
+        existing.pinned = false;
+        broadcastChat("unpin", { id: existing.id });
+      }
+    }
+  }
+  chatMessages.push(message); if (chatMessages.length > CHAT_LIMIT) chatMessages.shift();
+  broadcastChat("message", message);
+  return res.status(201).json({ success: true, message });
+});
 
 router.get("/catalog", async (req, res) => {
   const category = typeof req.query.category === "string" ? req.query.category : null;
