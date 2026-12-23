@@ -8,7 +8,7 @@
     <title>Retro Radio — Old Songs, Timeless Memories.</title>
     <link rel="icon" href="./radio-icon.svg" type="image/svg+xml">
     <link rel="manifest" href="./manifest.webmanifest">
-    <link rel="stylesheet" href="./radio.css?v=40">
+    <link rel="stylesheet" href="./radio.css?v=44">
   </head>
   <body data-theme="street">
     <div class="scene" aria-hidden="true"></div>
@@ -60,8 +60,10 @@
           <div class="player-middle">
             <div class="player-copy">
               <span class="player-state" id="playback-state">Ready to listen</span>
+              <button class="stream-retry" id="stream-retry" type="button" hidden>Retry stream</button>
               <h2 id="track-title">Retro Radio</h2>
               <p id="track-artist">Choose a song from the collection</p>
+              <a id="online-player-credit" class="online-player-credit" target="_blank" rel="noopener noreferrer" hidden>Jamendo track ↗</a>
             </div>
             <div class="progress-row">
               <span id="elapsed-time">0:00</span>
@@ -85,14 +87,34 @@
       </section>
 
       <section class="library-section section-card" id="music-library" aria-labelledby="library-heading">
-        <div class="section-heading"><div><p class="eyebrow">THE MUSIC BOX · <span id="music-count">—</span> TRACKS</p><h2 id="library-heading">Music Library</h2></div><label class="library-search"><span class="sr-only">Search the music library</span><span aria-hidden="true">⌕</span><input id="library-search" type="search" placeholder="Search songs and artists"></label></div>
+        <div class="section-heading"><div><p class="eyebrow">THE MUSIC BOX · <span id="music-count">—</span> LOCAL TRACKS</p><h2 id="library-heading">Music Library</h2></div><label class="library-search"><span class="sr-only">Search the music library</span><span aria-hidden="true">⌕</span><input id="library-search" type="search" placeholder="Search songs and artists"></label></div>
         <div class="library-categories" id="library-categories" aria-label="Filter music by category"></div>
         <div class="library-results" id="library-results" aria-live="polite"><p class="subtle">Songs load from the local library.</p></div>
+        <button class="library-expand" id="library-expand" type="button" aria-expanded="false" hidden>Show all local tracks</button>
+
+      <div class="online-section" id="online-music" aria-labelledby="online-heading">
+        <div class="section-heading"><div><p class="eyebrow">INDEPENDENT MUSIC · JAMENDO</p><h3 id="online-heading">Explore collections</h3></div><p class="section-lede">Discover and stream through Jamendo</p></div>
+        <nav class="collection-shelf" aria-label="Online music collections">
+          <button type="button" data-collection="recent" aria-pressed="true"><span>01</span><strong>Latest Releases</strong></button>
+          <button type="button" data-collection="lounge" aria-pressed="false"><span>02</span><strong>Lounge</strong></button>
+          <button type="button" data-collection="classical" aria-pressed="false"><span>03</span><strong>Classical</strong></button>
+          <button type="button" data-collection="jazz" aria-pressed="false"><span>04</span><strong>Jazz</strong></button>
+          <button type="button" data-collection="relaxation" aria-pressed="false"><span>05</span><strong>Relaxation</strong></button>
+          <button type="button" data-collection="world" aria-pressed="false"><span>06</span><strong>World</strong></button>
+          <button type="button" data-collection="electronic" aria-pressed="false"><span>07</span><strong>Electronic</strong></button>
+          <button type="button" data-collection="ambient" aria-pressed="false"><span>08</span><strong>Ambient</strong></button>
+        </nav>
+        <form class="online-search" id="jamendo-search-form" role="search"><label class="sr-only" for="jamendo-search">Search Jamendo music</label><input id="jamendo-search" type="search" minlength="2" maxlength="100" placeholder="Search tracks or artists" autocomplete="off"><button type="submit" id="jamendo-search-button">Search</button></form>
+        <label class="online-category">Collection <select id="jamendo-category"><option value="recent">Latest releases</option><option value="lounge">Lounge</option><option value="classical">Classical</option><option value="jazz">Jazz</option><option value="relaxation">Relaxation</option><option value="world">World</option><option value="electronic">Electronic</option><option value="ambient">Ambient</option></select></label>
+        <p class="online-attribution-note">Music by independent artists, provided by Jamendo. Each result links to its track page and license.</p>
+        <p class="online-attribution-note" id="jamendo-status" role="status"></p>
+        <div class="online-results" id="jamendo-results" aria-live="polite"><p class="subtle">Loading online music…</p></div>
+      </div>
       </section>
 
       <section class="listening-section section-card" id="your-listening" aria-labelledby="listening-heading">
         <div class="section-heading"><div><p class="eyebrow">YOUR SIDE OF THE DIAL</p><h2 id="listening-heading">Your listening</h2></div><p class="section-lede">Saved on this browser</p></div>
-        <div class="listening-columns"><div><h3>Recently played</h3><div id="history-list" class="personal-list"></div></div><div><h3>Favourites</h3><div id="favourites-list" class="personal-list"></div></div></div>
+        <div class="listening-columns"><div><h3>Recently played</h3><div id="history-list" class="personal-list"></div></div><div><h3>Favourites</h3><div id="favourites-list" class="personal-list"></div><div id="online-favourites" class="personal-list"></div></div></div>
       </section>
 
       <footer class="site-footer">
@@ -113,7 +135,7 @@
     </main>
 
     <aside class="chat-window" id="community-chat" role="dialog" aria-modal="true" aria-labelledby="chat-title" aria-hidden="true">
-      <header class="chat-head"><div><p class="eyebrow">RETRO RADIO COMMUNITY</p><h2 id="chat-title">Live Chat</h2><span class="chat-status" id="chat-status" aria-live="polite">Connecting…</span></div><button class="chat-close" id="chat-close" aria-label="Close chat" type="button">×</button></header>
+      <header class="chat-head"><div><p class="eyebrow">RETRO RADIO COMMUNITY</p><h2 id="chat-title">Live Chat</h2><span class="chat-status" id="chat-status" aria-live="polite">Connecting…</span><span class="chat-presence" id="chat-presence">Listener count unavailable</span></div><button class="chat-close" id="chat-close" aria-label="Close chat" type="button">×</button></header>
       <div class="chat-name-row"><label for="chat-name">Your display name</label><input id="chat-name" maxlength="32" placeholder="Choose a name"></div>
       <div class="chat-messages" id="chat-messages" aria-live="polite"><p class="chat-loading">Loading the conversation…</p></div>
       <form class="chat-compose" id="chat-form"><label class="sr-only" for="chat-text">Message</label><input id="chat-text" maxlength="500" placeholder="Share a kind thought…" required><button type="submit">Send</button></form><p class="chat-feedback" id="chat-feedback" role="status" aria-live="polite"></p><p class="chat-hint" id="chat-hint">Be kind. Links are disabled. Report messages that need review.</p>
@@ -121,8 +143,9 @@
 
     <script src="./radioQueue.js?v=39" defer></script>
     <script src="./audioSource.js?v=38" defer></script>
-    <script src="./radio.js?v=40" defer></script>
-    <script src="./community.js?v=3" defer></script>
+    <script src="./jamendoPlayer.js?v=1" defer></script>
+    <script src="./radio.js?v=44" defer></script>
+    <script src="./community.js?v=4" defer></script>
     <script src="./pwa.js?v=39" defer></script>
   </body>
 </html>

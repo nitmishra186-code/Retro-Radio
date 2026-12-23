@@ -15,7 +15,7 @@ npm start
 
 Open [http://localhost:5180/retro-radio/](http://localhost:5180/retro-radio/). The development command is `npm run dev`. The server binds to loopback and uses `PORT` from this project's `.env` (default `5180`, separate from ExamPLATFORM's port).
 
-`YOUTUBE_API_KEY` is optional and is used only by the existing `/api/retro-radio/discover` metadata endpoint. It is not used by the playback UI. Never put a real key in source control.
+Online music search requires a Jamendo application client ID in the server .env as JAMENDO_CLIENT_ID. Local music works without it.
 
 ## Independent architecture
 
@@ -37,15 +37,20 @@ Selecting a folder track queues and plays it directly from the original file; in
 
 The server watches `music/`, refreshes its catalogue after filesystem changes, and performs a safe periodic rescan. The browser refreshes the catalogue primarily through server-sent catalogue events, with a slower recovery poll. It leaves the queue intact when a catalogue refresh returns the same tracks, so routine refreshes do not reset shuffle/history or replace the current queue.
 
-The original frontend has no YouTube IFrame player. The existing optional discovery endpoint still queries the official YouTube Data API when configured, but returned candidates require separate review and are not playback sources.
+## Online music
 
+The local catalogue allowlist is in config/retro-radio.json. This file is required for the 36 local tracks; include it in any future release alongside the music files. Online discovery and search use the official [Jamendo tracks API](https://developer.jamendo.com/v3.0/tracks). Recent releases load automatically, with featured genre browsing and search available. Discovery refreshes every 15 minutes while the page is visible. The server caches discovery metadata for 15 minutes and shares concurrent requests. Only the returned audio stream is played through the native audio element. Results credit the artist and Jamendo and link to the track and its Creative Commons license. Online and local queues are separate. Online audio is never cached or downloaded by Retro Radio. Local favourites and history remain unchanged.
+
+Use an existing authorized Jamendo application ID in the server's JAMENDO_CLIENT_ID setting and restart the server. If the application is suspended, contact Jamendo through its [developer portal](https://devportal.jamendo.com/). The documented public testing ID returned a suspended-application error during verification and is never used as a fallback. A working application ID is needed for live playback verification. The legacy /discover endpoint remains available for metadata-only YouTube suggestions and does not provide playable audio.
+
+The [Jamendo API terms](https://devportal.jamendo.com/api_terms_of_use) allow free noncommercial use and require contacting Jamendo for commercial use, including advertising or affiliate revenue. Review each track license and obtain any permissions required for your use.
 ## Community chat
 
 Community Chat uses the existing Express server and Server-Sent Events; it does not require an external provider or a separate service fee. Its messages, reports, rate-limit counters, and connected-client count live in the Node process memory and reset when the process restarts. Counts reflect event streams connected to that process and do not aggregate across multiple server instances. Public messages are rate limited per temporary browser session and network address, and links are rejected. Reports are kept in memory for the current process. Admins can review the current chat and reports at `/api/retro-radio/chat/moderation`, remove a message with `DELETE /api/retro-radio/chat/messages/:id`, and post or pin announcements at `/api/retro-radio/chat/announcements`. These endpoints require `RETRO_RADIO_ADMIN_TOKEN` on the server and a matching bearer token; never place this value in browser code or source control. There is no admin UI; an authorized operator can use the protected API endpoints.
 
 The Privacy Policy and Terms pages describe these current behaviors. The creator's Instagram profile was supplied by the owner and is linked on the homepage. No email address is published.
 
-The PWA service worker registers under `/retro-radio/` and precaches the launch URL, static shell, community chat client, policy pages, and seven optimized Radio World scenes (cache `retro-radio-shell-v40`). The cached page shell can render without the catalogue API, but browsing still requires a network connection; native OS installation prompts were not tested.
+The PWA service worker registers under `/retro-radio/` and precaches the launch URL, static shell, community chat client, policy pages, and seven optimized Radio World scenes (cache `retro-radio-shell-v44`). The cached page shell can render without the catalogue API, but browsing still requires a network connection; native OS installation prompts were not tested.
 
 ## Tests
 

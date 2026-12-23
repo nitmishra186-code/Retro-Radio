@@ -109,14 +109,64 @@ test("Live station advances only the shared track and listener heartbeat counts 
   assert.equal(stale.statusCode, 409);
 });
 
-test("Retro Radio discovery endpoint rejects missing YouTube credentials", async () => {
-  const previousKey = process.env.YOUTUBE_API_KEY;
-  delete process.env.YOUTUBE_API_KEY;
+test("Jamendo search reports missing client configuration", async () => {
+  const previousKey = process.env.JAMENDO_CLIENT_ID;
+  delete process.env.JAMENDO_CLIENT_ID;
   try {
-    const response = await request("/discover?q=Kumar%20Sanu", "GET");
+    const response = await request("/jamendo/search?q=ambient", "GET");
     assert.equal(response.statusCode, 503);
-    assert.equal(response.body.code, "youtube_api_key_missing");
+    assert.equal(response.body.code, "jamendo_client_id_missing");
   } finally {
-    if (previousKey !== undefined) process.env.YOUTUBE_API_KEY = previousKey;
+    if (previousKey !== undefined) process.env.JAMENDO_CLIENT_ID = previousKey;
+  }
+});
+
+test("Jamendo discovery validates categories and reports missing configuration", async () => {
+  const previous = process.env.JAMENDO_CLIENT_ID;
+  delete process.env.JAMENDO_CLIENT_ID;
+  try {
+    assert.equal((await request("/jamendo/discover?category=unknown")).statusCode, 400);
+    const response = await request("/jamendo/discover?category=recent");
+    assert.equal(response.statusCode, 503);
+    assert.equal(response.body.code, "jamendo_client_id_missing");
+    assert.ok(routes.stack.some((layer) => layer.route?.path === "/discover"));
+  } finally {
+    if (previous === undefined) delete process.env.JAMENDO_CLIENT_ID;
+    else process.env.JAMENDO_CLIENT_ID = previous;
+  }
+});
+
+test("discovery coalesces requests, caches metadata, and reports provider failures", async () => {
+  const previous = process.env.JAMENDO_CLIENT_ID;
+  const originalFetch = global.fetch;
+  process.env.JAMENDO_CLIENT_ID = "test-client";
+  let calls = 0;
+  global.fetch = async (url) => {
+    calls++;
+    if (url.searchParams.get("tags") === "jazz") {
+      return { ok: true, json: async () => ({ headers: { status: "failed", code: 11 } }) };
+    }
+    return { ok: true, json: async () => ({ headers: { status: "success", code: 0 }, results: [{
+      id: "321", name: "Example", artist_name: "Artist", duration: 120,
+      audio: "https://prod-1.storage.jamendo.com/?trackid=321",
+      shareurl: "https://www.jamendo.com/track/321", license_ccurl: "https://creativecommons.org/licenses/by/4.0/"
+    }] }) };
+  };
+  try {
+    const [first, second] = await Promise.all([
+      request("/jamendo/discover?category=world"), request("/jamendo/discover?category=world")
+    ]);
+    assert.equal(first.body.tracks.length, 1);
+    assert.deepEqual(first.body.tracks, second.body.tracks);
+    assert.equal(calls, 1);
+    await request("/jamendo/discover?category=world");
+    assert.equal(calls, 1);
+    const failed = await request("/jamendo/discover?category=jazz");
+    assert.equal(failed.statusCode, 502);
+    assert.match(failed.body.message, /suspended/);
+  } finally {
+    global.fetch = originalFetch;
+    if (previous === undefined) delete process.env.JAMENDO_CLIENT_ID;
+    else process.env.JAMENDO_CLIENT_ID = previous;
   }
 });

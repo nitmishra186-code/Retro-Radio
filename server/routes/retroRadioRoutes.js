@@ -1,10 +1,18 @@
 const crypto = require("node:crypto");
 const express = require("express");
 const fs = require("node:fs");
+const path = require("node:path");
 const { retroRadioFolderLibraryService } = require("../services/retroRadioFolderLibraryService");
 const { getFallbackCatalogue, FALLBACK_SONGS } = require("../services/retroRadioService");
+const { DISCOVERY_CATEGORIES, searchJamendoTracks, discoverJamendoTracks } = require("../services/jamendoService");
 
 const router = express.Router();
+const configPath = path.resolve(__dirname, "../../config/retro-radio.json");
+function readRadioConfig() {
+  try { return JSON.parse(fs.readFileSync(configPath, "utf8").replace(/^\uFEFF/, "")); }
+  catch { return { curatedLocalFiles: [] }; }
+}
+let radioDiscoveryCache = { expiresAt: 0, items: [] };
 const listeners = new Map();
 const chatClients = new Set();
 const chatMessages = [];
@@ -12,6 +20,7 @@ const chatReports = new Map();
 const chatRates = new Map();
 const CHAT_LIMIT = 100;
 const CHAT_WINDOW_MS = 60_000;
+const radioDiscoveryRates = new Map();
 let liveTrackIndex = 0;
 let liveStartedAt = Date.now();
 
@@ -148,7 +157,9 @@ router.get("/catalog", async (req, res) => {
         }
       }
     }));
-  const catalogueSongs = withFolderSources;
+  const localConfig = readRadioConfig();
+  const configuredFiles = new Set((Array.isArray(localConfig.curatedLocalFiles) ? localConfig.curatedLocalFiles : []).filter((name) => typeof name === "string").map((name) => name.toLocaleLowerCase()));
+  const catalogueSongs = withFolderSources.filter((song) => configuredFiles.has(song.filename.toLocaleLowerCase()));
   res.set("Cache-Control", "no-store");
   return res.json({
     success: true,
@@ -158,6 +169,74 @@ router.get("/catalog", async (req, res) => {
       ? catalogueSongs.filter((song) => song.categories.includes(category))
       : catalogueSongs
   });
+});
+
+const jamendoSearchRates = new Map();
+const discoveryCache = new Map();
+const discoveryPending = new Map();
+const discoveryFailures = new Map();
+const DISCOVERY_TTL = 15 * 60 * 1000;
+const DISCOVERY_FAILURE_TTL = 60 * 1000;
+
+router.get("/jamendo/discover", async (req, res) => {
+  const category = typeof req.query.category === "string" ? req.query.category : "recent";
+  if (!Object.hasOwn(DISCOVERY_CATEGORIES, category)) {
+    return res.status(400).json({ success: false, code: "invalid_category", message: "Unknown music category." });
+  }
+  const clientId = process.env.JAMENDO_CLIENT_ID;
+  if (!clientId || clientId.startsWith("replace_") || !/^[A-Za-z0-9_-]{4,80}$/.test(clientId)) {
+    return res.status(503).json({ success: false, code: "jamendo_client_id_missing", message: "Online music is not configured. A valid Jamendo application is required." });
+  }
+  try {
+    let entry = discoveryCache.get(category);
+    if (!entry || Date.now() - entry.time >= DISCOVERY_TTL) {
+      const failure = discoveryFailures.get(category);
+      if (failure && Date.now() - failure.time < DISCOVERY_FAILURE_TTL) throw failure.error;
+      if (!discoveryPending.has(category)) {
+        const pending = discoverJamendoTracks(category, clientId)
+          .then((tracks) => {
+            discoveryFailures.delete(category);
+            const result = { tracks, time: Date.now() };
+            discoveryCache.set(category, result);
+            return result;
+          })
+          .catch((error) => {
+            const summary = { providerCode: error?.providerCode, httpStatus: error?.httpStatus };
+            discoveryFailures.set(category, { error: summary, time: Date.now() });
+            throw summary;
+          })
+          .finally(() => discoveryPending.delete(category));
+        discoveryPending.set(category, pending);
+      }
+      entry = await discoveryPending.get(category);
+    }
+    res.set("Cache-Control", "no-store");
+    return res.json({ success: true, provider: "Jamendo", tracks: entry.tracks, updatedAt: new Date(entry.time).toISOString() });
+  } catch (error) {
+    if (error?.httpStatus === 429) return res.status(429).json({ success: false, code: "jamendo_quota", message: "Jamendo's request limit was reached. Try again later." });
+    return res.status(502).json({ success: false, code: "jamendo_unavailable", message: error?.providerCode === 11 ? "The Jamendo application is suspended. The site owner must contact Jamendo." : "Online music is temporarily unavailable. Try again later." });
+  }
+});
+
+router.get("/jamendo/search", async (req, res) => {
+  const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  if (query.length < 2 || query.length > 100) return res.status(400).json({ success: false, code: "invalid_query", message: "Enter a search between 2 and 100 characters." });
+  const clientId = process.env.JAMENDO_CLIENT_ID;
+  if (!clientId || clientId.startsWith("replace_") || !/^[A-Za-z0-9_-]{4,80}$/.test(clientId)) return res.status(503).json({ success: false, code: "jamendo_client_id_missing", message: "Online search is not configured. Ask the site owner to configure a Jamendo application client ID." });
+  const rateKey = req.ip || req.socket?.remoteAddress || "unknown";
+  const now = Date.now();
+  const recent = (jamendoSearchRates.get(rateKey) || []).filter((stamp) => now - stamp < 60_000);
+  if (recent.length >= 20) return res.status(429).json({ success: false, code: "search_rate_limited", message: "Please wait a moment before searching again." });
+  recent.push(now); jamendoSearchRates.set(rateKey, recent);
+  try {
+    const tracks = await searchJamendoTracks(query, clientId);
+    res.set({ "Cache-Control": "no-store", Pragma: "no-cache" });
+    return res.json({ success: true, provider: "Jamendo", tracks });
+  } catch (error) {
+    console.error("Jamendo track search failed", { code: error?.providerCode || error?.message || "provider_error" });
+    if (error?.httpStatus === 429) return res.status(429).json({ success: false, code: "jamendo_quota", message: "Jamendo's request limit was reached. Try again later." });
+    return res.status(502).json({ success: false, code: "jamendo_unavailable", message: error?.providerCode === 11 ? "The Jamendo application is suspended. Check the application in the Jamendo developer portal." : "Jamendo search is temporarily unavailable. Try again later." });
+  }
 });
 
 router.get("/library/events", (req, res) => {

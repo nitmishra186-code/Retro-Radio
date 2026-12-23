@@ -1,12 +1,13 @@
-const CACHE_NAME = "retro-radio-shell-v40";
+const CACHE_NAME = "retro-radio-shell-v44";
 const SHELL_FILES = [
   "./",
-  "./index.html?v=40",
-  "./radio.css?v=40",
+  "./index.html?v=44",
+  "./radio.css?v=44",
   "./radioQueue.js?v=39",
   "./audioSource.js?v=38",
-  "./radio.js?v=40",
-  "./community.js?v=3",
+  "./jamendoPlayer.js?v=1",
+  "./radio.js?v=44",
+  "./community.js?v=4",
   "./privacy.html",
   "./terms.html",
   "./pwa.js?v=39",

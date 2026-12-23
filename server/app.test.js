@@ -31,7 +31,8 @@ test("standalone root redirects to the preserved Retro Radio page and serves its
   assert.equal(page.status, 200);
   assert.match(html, /Retro Radio — Old Songs, Timeless Memories\./);
   assert.equal((html.match(/<audio\b/g) || []).length, 1);
-  assert.doesNotMatch(html, /<iframe\b|<video\b/);
+  assert.match(html, /jamendo-search-form/);
+  assert.doesNotMatch(html, /<iframe\b|<video\b|youtube-surface/);
 
   const wallpaper = await fetch(`${baseUrl}/retro-radio/assets/rainy-night-market-fallback.jpg`);
   assert.equal(wallpaper.status, 200);
@@ -40,7 +41,7 @@ test("standalone root redirects to the preserved Retro Radio page and serves its
   const worker = await fetch(`${baseUrl}/retro-radio/sw.js`);
   assert.equal(worker.status, 200);
   const workerScript = await worker.text();
-  assert.match(workerScript, /retro-radio-shell-v40/);
+  assert.match(workerScript, /retro-radio-shell-v44/);
   for (const world of ["desi-market", "rainy-evening", "night-drive", "radio-room", "safar", "golden-memories", "city-nights"]) {
     const image = await fetch(`${baseUrl}/retro-radio/assets/worlds/${world}.jpg`);
     assert.equal(image.status, 200);
@@ -63,6 +64,11 @@ test("standalone catalogue returns all categories and preserves metadata-only sa
     .every((song) => song.audioSource?.url?.includes("/library/folder/audio/")));
 
   const firstFolderSong = result.songs.find((song) => song.folderSource);
+  for (const song of result.songs.filter((item) => item.folderSource)) {
+    const stream = await fetch(`${baseUrl}${song.audioSource.url}`, { headers: { Range: "bytes=0-31" } });
+    assert.equal(stream.status, 206);
+    assert.equal((await stream.arrayBuffer()).byteLength, 32);
+  }
   const range = await fetch(`${baseUrl}${firstFolderSong.audioSource.url}`, { headers: { Range: "bytes=0-31" } });
   assert.equal(range.status, 206);
   assert.match(range.headers.get("content-range"), /^bytes 0-31\/\d+$/);
@@ -71,6 +77,16 @@ test("standalone catalogue returns all categories and preserves metadata-only sa
   const category = await fetch(`${baseUrl}/api/retro-radio/catalog?category=2010s-memories`);
   const filtered = await category.json();
   assert.equal(filtered.songs.length, 0);
+});
+
+test("Jamendo search validates input and reports missing configuration", async () => {
+  const invalid = await fetch(`${baseUrl}/api/retro-radio/jamendo/search?q=a`);
+  assert.equal(invalid.status, 400);
+  if (!process.env.JAMENDO_CLIENT_ID || process.env.JAMENDO_CLIENT_ID.startsWith("replace_")) {
+    const response = await fetch(`${baseUrl}/api/retro-radio/jamendo/search?q=ambient`);
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).code, "jamendo_client_id_missing");
+  }
 });
 
 test("live radio and listener endpoints retain their existing contract", async () => {

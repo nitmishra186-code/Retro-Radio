@@ -4,6 +4,7 @@
   const panel = document.getElementById("community-chat");
   const status = document.getElementById("chat-status");
   const count = document.getElementById("chat-count");
+  const presence = document.getElementById("chat-presence");
   const messages = document.getElementById("chat-messages");
   const form = document.getElementById("chat-form");
   const feedback = document.getElementById("chat-feedback");
@@ -35,19 +36,25 @@
     messages.scrollTop = messages.scrollHeight;
   }
   let stream;
+  function showPresence(online) {
+    const known = Number.isInteger(online) && online >= 0;
+    count.textContent = known ? String(online) : "—";
+    if (presence) presence.textContent = known ? `${online} connected ${online === 1 ? "listener" : "listeners"}` : "Listener count unavailable";
+  }
   function connect() {
     status.textContent = "Connecting…"; status.className = "chat-status";
     stream = new EventSource("/api/retro-radio/chat/events");
     stream.onopen = () => { status.textContent = "Connected"; status.classList.add("is-online"); };
     stream.onerror = () => {
       status.classList.remove("is-online");
+      showPresence(null);
       status.textContent = stream.readyState === EventSource.CLOSED ? "Offline" : "Reconnecting…";
     };
-    stream.addEventListener("snapshot", (event) => { const snapshot = JSON.parse(event.data); messages.replaceChildren(); if (!snapshot.messages.length) { const empty = document.createElement("p"); empty.className = "chat-empty"; empty.textContent = "The room is quiet. Say hello when you’re ready."; messages.append(empty); } snapshot.messages.forEach(render); count.textContent = String(snapshot.online); });
+    stream.addEventListener("snapshot", (event) => { const snapshot = JSON.parse(event.data); history.clear(); messages.replaceChildren(); if (!snapshot.messages.length) { const empty = document.createElement("p"); empty.className = "chat-empty"; empty.textContent = "The room is quiet. Say hello when you’re ready."; messages.append(empty); } snapshot.messages.forEach(render); showPresence(snapshot.online); });
     stream.addEventListener("message", (event) => render(JSON.parse(event.data)));
     stream.addEventListener("remove", (event) => { const { id } = JSON.parse(event.data); history.delete(id); messages.querySelector(`[data-message-id="${CSS.escape(id)}"]`)?.remove(); });
     stream.addEventListener("unpin", (event) => { const { id } = JSON.parse(event.data); const message = history.get(id); if (message) message.pinned = false; messages.querySelector(`[data-message-id="${CSS.escape(id)}"]`)?.classList.remove("is-pinned"); });
-    stream.addEventListener("presence", (event) => { count.textContent = String(JSON.parse(event.data).online); });
+    stream.addEventListener("presence", (event) => { showPresence(JSON.parse(event.data).online); });
   }
   function show() { panel.classList.add("is-open"); panel.setAttribute("aria-hidden", "false"); open.setAttribute("aria-expanded", "true"); if (nameInput.value.trim()) textInput.focus(); else nameInput.focus(); }
   function hide() { panel.classList.remove("is-open"); panel.setAttribute("aria-hidden", "true"); open.setAttribute("aria-expanded", "false"); open.focus(); }
