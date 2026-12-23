@@ -50,7 +50,7 @@
       };
     }
 
-    function setTracks(nextTracks) {
+    function setTracks(nextTracks, options = {}) {
       const seen = new Set();
       tracks = (Array.isArray(nextTracks) ? nextTracks : []).filter((track) => {
         if (!track || typeof track.id !== "string" || !track.id || seen.has(track.id)) return false;
@@ -58,10 +58,12 @@
         return true;
       });
       originalOrder = tracks.map((track) => track.id);
-      currentId = tracks[0]?.id || null;
+      const selected = tracks.find((track) => track.id === options.currentId) || tracks[0] || null;
+      shuffleEnabled = options.shuffle === true;
+      if (shuffleEnabled && selected) tracks = [selected, ...shuffle(tracks.filter((track) => track.id !== selected.id))];
+      currentId = selected?.id || null;
       history = [];
       forward = [];
-      shuffleEnabled = false;
       return getSnapshot();
     }
 

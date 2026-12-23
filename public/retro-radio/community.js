@@ -6,6 +6,7 @@
   const count = document.getElementById("chat-count");
   const messages = document.getElementById("chat-messages");
   const form = document.getElementById("chat-form");
+  const feedback = document.getElementById("chat-feedback");
   const nameInput = document.getElementById("chat-name");
   const textInput = document.getElementById("chat-text");
   const sessionKey = "retroRadio.chatSession";
@@ -38,7 +39,10 @@
     status.textContent = "Connecting…"; status.className = "chat-status";
     stream = new EventSource("/api/retro-radio/chat/events");
     stream.onopen = () => { status.textContent = "Connected"; status.classList.add("is-online"); };
-    stream.onerror = () => { status.textContent = "Reconnecting…"; status.classList.remove("is-online"); };
+    stream.onerror = () => {
+      status.classList.remove("is-online");
+      status.textContent = stream.readyState === EventSource.CLOSED ? "Offline" : "Reconnecting…";
+    };
     stream.addEventListener("snapshot", (event) => { const snapshot = JSON.parse(event.data); messages.replaceChildren(); if (!snapshot.messages.length) { const empty = document.createElement("p"); empty.className = "chat-empty"; empty.textContent = "The room is quiet. Say hello when you’re ready."; messages.append(empty); } snapshot.messages.forEach(render); count.textContent = String(snapshot.online); });
     stream.addEventListener("message", (event) => render(JSON.parse(event.data)));
     stream.addEventListener("remove", (event) => { const { id } = JSON.parse(event.data); history.delete(id); messages.querySelector(`[data-message-id="${CSS.escape(id)}"]`)?.remove(); });
@@ -61,11 +65,11 @@
   nameInput.addEventListener("change", () => localStorage.setItem("retroRadio.chatName", nameInput.value.trim().slice(0, 32)));
   form.addEventListener("submit", async (event) => {
     event.preventDefault(); const name = nameInput.value.trim(); const text = textInput.value.trim();
-    if (!name) { status.textContent = "Choose a display name to join."; nameInput.focus(); return; }
+    if (!name) { feedback.textContent = "Choose a display name to join."; nameInput.focus(); return; }
     if (!text) return;
-    const button = form.querySelector("button"); button.disabled = true; status.textContent = "Sending…";
-    try { const response = await fetch("/api/retro-radio/chat/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionKey: session, name, text }) }); const result = await response.json(); if (!response.ok) throw new Error(result.message || "Could not send."); textInput.value = ""; localStorage.setItem("retroRadio.chatName", name); status.textContent = "Connected"; }
-    catch (error) { status.textContent = error.message; }
+    const button = form.querySelector("button"); button.disabled = true; feedback.textContent = "Sending…";
+    try { const response = await fetch("/api/retro-radio/chat/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionKey: session, name, text }) }); const result = await response.json(); if (!response.ok) throw new Error(result.message || "Could not send."); textInput.value = ""; localStorage.setItem("retroRadio.chatName", name); feedback.textContent = "Message sent."; }
+    catch (error) { feedback.textContent = error.message; }
     finally { button.disabled = false; textInput.focus(); }
   });
   connect(); window.addEventListener("beforeunload", () => stream?.close());

@@ -51,6 +51,16 @@ test("shuffle changes only upcoming order and can restore the catalogue order", 
   assert.deepEqual(restored.tracks.map((track) => track.id), ["a", "b", "c", "d"]);
 });
 
+test("a shuffled radio queue can begin on a selected song and play every other track once", () => {
+  const queue = createRadioQueue({ random: () => 0 });
+  queue.setTracks(songs, { currentId: "c", shuffle: true });
+  const firstCycle = [queue.getSnapshot().current.id];
+  for (let index = 0; index < songs.length - 1; index += 1) firstCycle.push(queue.next().id);
+  assert.equal(firstCycle[0], "c");
+  assert.equal(new Set(firstCycle).size, songs.length);
+  assert.deepEqual(new Set(firstCycle), new Set(songs.map((song) => song.id)));
+});
+
 test("removing current or queued songs and clearing the queue updates selection", () => {
   const queue = createRadioQueue();
   queue.setTracks([...songs, songs[1]]);

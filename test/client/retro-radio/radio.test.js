@@ -10,6 +10,7 @@ const { getFallbackCatalogue } = require("../../../server/services/retroRadioSer
 const radioDirectory = path.resolve(__dirname, "../../../public/retro-radio");
 const html = fs.readFileSync(path.join(radioDirectory, "index.html"), "utf8");
 const script = fs.readFileSync(path.join(radioDirectory, "radio.js"), "utf8");
+const communityScript = fs.readFileSync(path.join(radioDirectory, "community.js"), "utf8");
 const css = fs.readFileSync(path.join(radioDirectory, "radio.css"), "utf8");
 const audioSourceScript = fs.readFileSync(path.join(radioDirectory, "audioSource.js"), "utf8");
 const serviceWorker = fs.readFileSync(path.join(radioDirectory, "sw.js"), "utf8");
@@ -184,7 +185,7 @@ test("Retro Radio uses one native audio element and exposes custom transport con
   assert.equal((html.match(/<audio\b/g) || []).length, 1);
   assert.match(html, /<audio id="audio-player" preload="none"/);
   assert.doesNotMatch(html, /<video\b|<iframe\b|youtube\.com|youtube-nocookie/i);
-  for (const id of ["track-title", "track-artist", "playback-state", "play-button", "previous-button", "next-button", "seek-control", "volume-control", "now-playing", "catalogue-drawer", "audio-visualizer"]) {
+  for (const id of ["track-title", "track-artist", "playback-state", "play-button", "previous-button", "next-button", "seek-control", "volume-control", "shuffle-button", "catalogue-drawer", "hero-listen"]) {
     assert.match(html, new RegExp(`id="${id}"`));
   }
   assert.doesNotMatch(script, /YT\.Player|iframe_api|youtubeEmbed|loadVideoById|<iframe/i);
@@ -206,47 +207,58 @@ test("all visible Retro Radio copy and PWA metadata are English", () => {
 });
 
 test("the music console stays compact without changing the atmospheric layout", () => {
-  assert.match(css, /\.radio-layout\s*\{[^}]*grid-template-columns:/);
-  assert.match(css, /\.music-library\s*\{/);
-  assert.match(css, /background-image: url\("\.\/assets\/rainy-night-market-reflections\.png"\)/);
+  assert.match(css, /\.radio-layout\s*\{[^}]*position:\s*fixed/);
+  assert.match(css, /\.library-search/);
+  assert.match(css, /background-image: var\(--world-image/);
 });
 
-test("the player uses separate left, middle, and right zones without overlapping absolute layout", () => {
+test("one compact global player uses separate art, track, and control zones", () => {
   assert.match(html, /<div class="player-middle">[\s\S]*<div class="player-right">/);
-  assert.match(css, /\.player\s*\{[^}]*grid-template-columns:\s*58px\s+minmax\(0,\s*1fr\)\s+200px/);
-  assert.match(css, /\.player-middle\s*\{[^}]*grid-template-rows:\s*46px\s+30px/);
+  assert.match(css, /\.player\s*\{[^}]*grid-template-columns:\s*48px\s+minmax\(0,\s*1fr\)\s+auto/);
+  assert.match(css, /\.player-middle\s*\{/);
   assert.match(css, /\.player-right\s*\{/);
-  assert.doesNotMatch(css.slice(css.indexOf(".progress-row"), css.indexOf(".player-controls")), /position:\s*absolute/);
-  assert.doesNotMatch(css.slice(css.indexOf(".player-controls"), css.indexOf(".player-controls::before")), /position:\s*absolute/);
-  assert.doesNotMatch(css.slice(css.indexOf(".volume-control {\n"), css.indexOf(".autoplay-prompt")), /position:\s*absolute/);
-  assert.match(css, /\.player-copy h1\s*\{[^}]*text-overflow:\s*ellipsis/);
+  assert.equal((html.match(/class="player"/g) || []).length, 1);
+  assert.doesNotMatch(html, /id="now-playing"|id="now-play"|id="now-previous"|id="now-next"/);
+  assert.match(css, /\.player-copy h2\s*\{[^}]*text-overflow:\s*ellipsis/);
   assert.match(css, /\.player-copy p\s*\{[^}]*text-overflow:\s*ellipsis/);
 });
 
-test("v34 premium surfaces reuse the existing audio and queue instances", () => {
-  assert.match(html, /id="now-playing-toggle"/);
+test("the queue drawer reuses the existing audio and queue instances", () => {
+  assert.doesNotMatch(html, /now-playing-toggle|now-playing-panel/);
   assert.match(html, /id="catalogue-drawer"/);
   assert.match(html, /id="catalogue-search"/);
-  assert.match(html, /id="audio-visualizer"/);
   assert.match(script, /const queue = window\.RetroRadioQueue\.createRadioQueue\(\)/);
-  assert.match(script, /openNowPlaying/);
   assert.match(script, /openCatalogue/);
   assert.match(script, /queue\.select\(track\.id\)/);
   assert.match(script, /audioPlayer\.currentTime/);
   assert.match(script, /audioPlayer\.volume/);
-  assert.match(script, /createMediaElementSource\(audioPlayer\)/);
-  assert.match(script, /stopVisualizer/);
-  assert.match(css, /\.now-playing\s*\{/);
   assert.match(css, /\.catalogue-drawer\s*\{/);
-  assert.match(css, /\.audio-visualizer\s*\{/);
   assert.match(css, /@media \(prefers-reduced-motion:\s*reduce\)/);
 });
 
-test("v35 mobile surfaces fit narrow screens without clipping", () => {
-  assert.match(css, /width:\s*calc\(100vw - 20px\)/);
-  assert.match(css, /bottom:\s*calc\(max\(112px,\s*env\(safe-area-inset-bottom\)\)\s*\+\s*12px\)/);
-  assert.match(css, /\.now-playing-art,\s*\.now-record\s*\{[^}]*width:\s*104px;[^}]*height:\s*104px;/);
-  assert.match(css, /\.catalogue-drawer\s*\{[^}]*width:\s*calc\(100vw - 20px\)/);
+test("mobile player, chat, and queue fit narrow viewports", () => {
+  assert.match(css, /\.radio-layout\s*\{[^}]*width:\s*calc\(100vw - 16px\)/);
+  assert.match(css, /\.player\s*\{[^}]*grid-template-columns:\s*34px\s+minmax\(0,1fr\)/);
+  assert.match(css, /\.chat-window\s*\{[^}]*width:\s*min\(370px,calc\(100vw - 24px\)\)/);
+  assert.match(css, /\.catalogue-drawer\s*\{[^}]*width:\s*min\(390px,calc\(100vw - 24px\)\)/);
+  assert.doesNotMatch(css, /\.queue-button\s*\{\s*display:\s*none/);
+  assert.equal((html.match(/id="rain-toggle"/g) || []).length, 1);
+  assert.match(css, /\.volume-control input\s*\{\s*width:\s*auto;\s*flex:\s*1/);
+  assert.match(html, /class="header-actions"[\s\S]*id="chat-open"/);
+});
+
+test("catalogue updates prefer server events and chat reports stream connection failures honestly", () => {
+  assert.match(script, /setInterval\(loadCatalogue, "EventSource" in window \? 120000 : 30000\)/);
+  assert.match(script, /events\.onmessage = \(\) => \{ void loadCatalogue\(\); \}/);
+  assert.match(communityScript, /stream\.onerror = \(\) =>/);
+  assert.match(communityScript, /stream\.readyState === EventSource\.CLOSED \? "Offline" : "Reconnecting…"/);
+  assert.match(communityScript, /feedback\.textContent = "Message sent\."/);
+  assert.doesNotMatch(communityScript, /status\.textContent = "Connected"; \}/);
+});
+
+test("the All songs filter includes the complete searchable local library", () => {
+  assert.match(script, /categorySlug === "all" \|\| song\.categories\?\.includes\(categorySlug\)/);
+  assert.match(script, /librarySearch\?\.addEventListener\("input"/);
 });
 
 test("audio sources require current interactive rights and supported audio MIME types", () => {
@@ -307,9 +319,12 @@ test("catalogue initialization does not autoplay and playing status waits for th
   assert.doesNotMatch(script.slice(0, script.indexOf('audioPlayer.addEventListener("playing"')), /playbackState\.textContent = "Now playing"/);
 });
 
-test("Radio World art and Rain Mode retain independent background scenes", () => {
-  assert.match(css, /background-image: url\("\.\/street-art\.svg"\)/);
-  assert.match(css, /--rainy-wallpaper:\s*url\("\.\/assets\/rainy-night-market-reflections\.png"\)/);
+test("Radio World art is synchronized between the page and hero, while Rain Mode remains independent", () => {
+  assert.match(css, /--world-image: url\("\.\/street-art\.svg"\)/);
+  assert.match(css, /background-image: var\(--world-image/);
+  assert.match(css, /\.listening-hero\s*\{[^}]*var\(--world-image/);
+  assert.doesNotMatch(html, /scene-rain/);
+  assert.match(css, /\.rain-layer/);
   assert.match(html, /id="rain-toggle"/);
   assert.match(script, /sessionStorage\.getItem\(rainKey\)/);
   assert.match(script, /sessionStorage\.setItem\(rainKey, String\(enabled\)\)/);
@@ -317,43 +332,47 @@ test("Radio World art and Rain Mode retain independent background scenes", () =>
 });
 
 test("homepage includes the full listening, discovery, community, creator, and footer sections", () => {
-  for (const id of ["worlds", "music-library", "your-listening", "about", "connect", "community-chat", "chat-open", "chat-messages", "chat-form"]) {
+  for (const id of ["music-library", "your-listening", "community-chat", "chat-open", "chat-messages", "chat-form"]) {
     assert.match(html, new RegExp(`id="${id}"`));
   }
+  assert.doesNotMatch(html, /id="worlds"|world-grid|id="about"|id="connect"/);
   assert.match(html, /<article class="player"|id="previous-button"|id="next-button"|id="seek-control"|id="volume-control"/);
   assert.match(html, /https:\/\/www\.instagram\.com\/itsanshumannn/);
   assert.match(html, /Privacy Policy/);
   assert.match(html, /Terms of Service/);
   assert.match(script, /chooseRandomTrack|previousSongKey|rememberSongId/);
   assert.match(script, /const pool = alternatives\.length \? alternatives : songs/);
-  assert.match(script, /rememberSongId\(randomTrack\.id\)/);
+  assert.match(script, /rememberSongId\(currentTrack\.id\)/);
 });
 
 test("seven named Radio Worlds persist their selected scene without touching playback", () => {
   for (const world of ["desi-market", "rainy-evening", "night-drive", "radio-room", "safar", "golden-memories", "city-nights"]) {
     assert.match(html, new RegExp(`value="${world}"`));
-    assert.match(script, new RegExp(`id: "${world}"`));
-    assert.match(css, new RegExp(`body\\[data-world="${world}"\\] \\.scene`));
+    assert.match(script, new RegExp(`"${world}"`));
+    assert.match(css, new RegExp(`body\\[data-world="${world}"\\] \\{`));
   }
   assert.match(script, /localStorage\.setItem\("retroRadio\.world"/);
   assert.match(script, /localStorage\.getItem\("retroRadio\.world"/);
-  assert.match(script, /setWorld\(world\.id\)/);
+  assert.match(script, /setWorld\(worldSelect\.value\)/);
 });
 
 test("PWA shell no longer loads or caches a YouTube player", () => {
   assert.doesNotMatch(serviceWorker, /youtubeEmbed|youtube\.com|youtube-nocookie/i);
-  assert.match(serviceWorker, /audioSource\.js\?v=37/);
-  assert.match(serviceWorker, /radio\.js\?v=37/);
-  assert.match(serviceWorker, /community\.js\?v=2/);
-  assert.match(serviceWorker, /retro-radio-shell-v37/);
+  assert.match(serviceWorker, /audioSource\.js\?v=38/);
+  assert.match(serviceWorker, /radio\.js\?v=39/);
+  assert.match(serviceWorker, /community\.js\?v=3/);
+  assert.match(serviceWorker, /retro-radio-shell-v39/);
 });
 
-test("initial catalogue load selects and attempts a random playable song once", () => {
+test("initial catalogue chooses a random song but waits for an explicit start action", () => {
   assert.match(html, /id="autoplay-prompt"[\s\S]*Tap to Start Listening/);
+  assert.match(html, /id="hero-listen"/);
   assert.match(script, /let initialPlaybackAttempted = false/);
   assert.match(script, /if \(!initialPlaybackAttempted && songs\.length > 0\)/);
   assert.match(script, /initialPlaybackAttempted = true/);
-  assert.match(script, /setCurrentTrack\(randomTrack, true\)/);
+  assert.match(script, /setCurrentTrack\(randomTrack, false\)/);
+  assert.doesNotMatch(script.slice(script.indexOf("async function loadCatalogue"), script.indexOf("audioPlayer.volume =")), /requestPlayback/);
+  assert.match(script, /heroListen\?\.addEventListener\("click"/);
   assert.match(script, /error\?\.name === "NotAllowedError"/);
   assert.match(script, /playbackState\.textContent = "Tap to listen"/);
   assert.match(script, /autoplayPrompt\?\.addEventListener\("click"/);
@@ -362,6 +381,8 @@ test("initial catalogue load selects and attempts a random playable song once", 
   assert.match(script, /if \(autoplayBlocked\) showAutoplayPrompt\(\)/);
   assert.doesNotMatch(script, /setInterval\(.*requestPlayback/);
   assert.doesNotMatch(script, /Playback permission was blocked/);
+  assert.match(script, /localStorage\.getItem\("retroRadio\.shuffle"\)/);
+  assert.match(script, /queue\.setTracks\(songs, \{ currentId: preferredTrackId, shuffle: shuffleEnabled \}\)/);
 });
 
 test("audio progress, buffering, error, and play events have native media handlers", () => {
@@ -403,10 +424,13 @@ test("random initial queue selection, next/previous, seek, volume, and ended pla
   await harness.ready;
 
   const audio = harness.elements.get("audio-player");
-  assert.equal(audio.playCount, 1);
+  assert.equal(audio.playCount, 0);
   assert.ok(["Test Track One", "Test Track Two"].includes(harness.elements.get("track-title").textContent));
   assert.equal(harness.elements.get("previous-button").disabled, false);
   assert.equal(harness.elements.get("next-button").disabled, false);
+
+  harness.elements.get("hero-listen").dispatch("click");
+  assert.equal(audio.playCount, 1);
 
   harness.elements.get("next-button").dispatch("click");
   assert.ok(["Test Track One", "Test Track Two"].includes(harness.elements.get("track-title").textContent));

@@ -31,11 +31,11 @@ The standalone app has no ExamPLATFORM imports, database connection, login/sessi
 
 ## Browsing and playback scope
 
-The native player layout is retained. The page provides seven persistent Radio Worlds that switch only the bundled scene artwork and colour palette, plus a separate searchable library with filters for categories containing playable local tracks. Metadata-only fallback entries are not offered as playable music. Only tracks that pass the existing rights and audio-format checks can enter the queue. No remote font is fetched; typography uses Segoe UI/system UI with Georgia and system serif fallbacks to avoid font loading shifts.
+The native player layout is retained. The page provides seven persistent Radio Worlds that synchronize the hero and page scene, plus a separate searchable library with filters for categories containing playable local tracks. Distinct original photography for all seven worlds remains pending; existing fallback images and scenes stay in place. Metadata-only fallback entries are not offered as playable music. Only tracks that pass the existing rights and audio-format checks can enter the queue. No remote font is fetched; typography uses Segoe UI/system UI with Georgia and system serif fallbacks to avoid font loading shifts.
 
-Selecting a folder track queues and plays it directly from the original file; previous/next navigation, seek, volume, browser-saved favourites and listening history, queue editing, shuffle/repeat, and automatic next-track handling use the existing native player and queue module. The queue remains the sole playback source. Current tracks in the music library get a separate keyboard-accessible favourite control.
+Selecting a folder track queues and plays it directly from the original file; initial playback waits for a user action. Shuffle starts enabled and is saved in browser storage. Previous/next navigation, seek, volume, browser-saved favourites and listening history, queue editing, shuffle/repeat, and automatic next-track handling use the existing native player and queue module. The queue remains the sole playback source. Current tracks in the music library get a separate keyboard-accessible favourite control.
 
-The server watches `music/`, refreshes its catalogue after filesystem changes, and performs a safe periodic rescan. The browser refreshes the catalogue on a bounded poll and through server-sent catalogue events. It leaves the queue intact when a catalogue poll returns the same tracks, so routine refreshes do not reset shuffle/history or replace the current queue.
+The server watches `music/`, refreshes its catalogue after filesystem changes, and performs a safe periodic rescan. The browser refreshes the catalogue primarily through server-sent catalogue events, with a slower recovery poll. It leaves the queue intact when a catalogue refresh returns the same tracks, so routine refreshes do not reset shuffle/history or replace the current queue.
 
 The original frontend has no YouTube IFrame player. The existing optional discovery endpoint still queries the official YouTube Data API when configured, but returned candidates require separate review and are not playback sources.
 
@@ -45,7 +45,7 @@ Community Chat uses the existing Express server and Server-Sent Events; it does 
 
 The Privacy Policy and Terms pages describe these current behaviors. The creator's Instagram profile was supplied by the owner and is linked on the homepage. No email address is published.
 
-The PWA service worker registers under `/retro-radio/` and precaches the launch URL, static shell, community chat client, and policy pages (cache `retro-radio-shell-v37`). The cached page shell can render without the catalogue API, but browsing still requires a network connection; native OS installation prompts were not tested.
+The PWA service worker registers under `/retro-radio/` and precaches the launch URL, static shell, community chat client, policy pages, and an optimized JPEG fallback scene (cache `retro-radio-shell-v39`). The cached page shell can render without the catalogue API, but browsing still requires a network connection; native OS installation prompts were not tested.
 
 ## Tests
 

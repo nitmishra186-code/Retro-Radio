@@ -33,14 +33,14 @@ test("standalone root redirects to the preserved Retro Radio page and serves its
   assert.equal((html.match(/<audio\b/g) || []).length, 1);
   assert.doesNotMatch(html, /<iframe\b|<video\b/);
 
-  const wallpaper = await fetch(`${baseUrl}/retro-radio/rainy-market-background.png`);
+  const wallpaper = await fetch(`${baseUrl}/retro-radio/assets/rainy-night-market-fallback.jpg`);
   assert.equal(wallpaper.status, 200);
-  assert.match(wallpaper.headers.get("content-type"), /image\/png/);
+  assert.match(wallpaper.headers.get("content-type"), /image\/jpeg/);
 
   const worker = await fetch(`${baseUrl}/retro-radio/sw.js`);
   assert.equal(worker.status, 200);
   const workerScript = await worker.text();
-  assert.match(workerScript, /retro-radio-shell-v37/);
+  assert.match(workerScript, /retro-radio-shell-v39/);
   assert.match(workerScript, /["']\.\/["']/);
 });
 
