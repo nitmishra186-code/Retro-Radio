@@ -320,7 +320,7 @@ test("catalogue initialization does not autoplay and playing status waits for th
 });
 
 test("Radio World art is synchronized between the page and hero, while Rain Mode remains independent", () => {
-  assert.match(css, /--world-image: url\("\.\/street-art\.svg"\)/);
+  assert.match(css, /--world-image: url\("\.\/assets\/worlds\/city-nights\.jpg"\)/);
   assert.match(css, /background-image: var\(--world-image/);
   assert.match(css, /\.listening-hero\s*\{[^}]*var\(--world-image/);
   assert.doesNotMatch(html, /scene-rain/);
@@ -328,7 +328,7 @@ test("Radio World art is synchronized between the page and hero, while Rain Mode
   assert.match(html, /id="rain-toggle"/);
   assert.match(script, /sessionStorage\.getItem\(rainKey\)/);
   assert.match(script, /sessionStorage\.setItem\(rainKey, String\(enabled\)\)/);
-  assert.match(serviceWorker, /rainy-street\.svg/);
+  assert.match(serviceWorker, /assets\/worlds\/desi-market\.jpg/);
 });
 
 test("homepage includes the full listening, discovery, community, creator, and footer sections", () => {
@@ -359,9 +359,32 @@ test("seven named Radio Worlds persist their selected scene without touching pla
 test("PWA shell no longer loads or caches a YouTube player", () => {
   assert.doesNotMatch(serviceWorker, /youtubeEmbed|youtube\.com|youtube-nocookie/i);
   assert.match(serviceWorker, /audioSource\.js\?v=38/);
-  assert.match(serviceWorker, /radio\.js\?v=39/);
+  assert.match(serviceWorker, /radio\.js\?v=40/);
   assert.match(serviceWorker, /community\.js\?v=3/);
-  assert.match(serviceWorker, /retro-radio-shell-v39/);
+  assert.match(serviceWorker, /retro-radio-shell-v40/);
+});
+
+test("each Radio World uses a separate optimized collage crop and shares it with the hero", () => {
+  for (const world of ["desi-market", "rainy-evening", "night-drive", "radio-room", "safar", "golden-memories", "city-nights"]) {
+    assert.match(css, new RegExp(`body\\[data-world="${world}"\\] \\{[^}]*assets/worlds/${world}\\.jpg`));
+    assert.match(serviceWorker, new RegExp(`assets/worlds/${world}\\.jpg`));
+  }
+  assert.match(css, /background: linear-gradient\([\s\S]*var\(--world-image/);
+  assert.doesNotMatch(html, /World photography pending/);
+});
+
+test("the music library marks the active track with a restrained equalizer", () => {
+  assert.match(script, /track-equalizer/);
+  assert.match(script, /isPlaying \? "Now playing"/);
+  assert.match(css, /\.library-row\.is-playing \.track-equalizer i/);
+  assert.match(css, /@keyframes equalize/);
+});
+
+test("the footer has the creator Instagram card and reduced-motion styling remains available", () => {
+  assert.match(html, /class="creator-connect"/);
+  assert.match(html, /https:\/\/www\.instagram\.com\/itsanshumannn\?avpt=MTczNTZjem94b2ZkYw==/);
+  assert.match(css, /\.creator-link:hover/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
 });
 
 test("initial catalogue chooses a random song but waits for an explicit start action", () => {

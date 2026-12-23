@@ -40,7 +40,13 @@ test("standalone root redirects to the preserved Retro Radio page and serves its
   const worker = await fetch(`${baseUrl}/retro-radio/sw.js`);
   assert.equal(worker.status, 200);
   const workerScript = await worker.text();
-  assert.match(workerScript, /retro-radio-shell-v39/);
+  assert.match(workerScript, /retro-radio-shell-v40/);
+  for (const world of ["desi-market", "rainy-evening", "night-drive", "radio-room", "safar", "golden-memories", "city-nights"]) {
+    const image = await fetch(`${baseUrl}/retro-radio/assets/worlds/${world}.jpg`);
+    assert.equal(image.status, 200);
+    assert.match(image.headers.get("content-type"), /image\/jpeg/);
+    assert.match(workerScript, new RegExp(`assets/worlds/${world}\\.jpg`));
+  }
   assert.match(workerScript, /["']\.\/["']/);
 });
 

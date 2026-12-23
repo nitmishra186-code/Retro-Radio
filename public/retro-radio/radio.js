@@ -206,9 +206,14 @@
     if (!matches.length) { const p = document.createElement("p"); p.className = "subtle"; p.textContent = query ? "No songs match that search." : catalogueStatus === "loading" ? "Loading the local music collection…" : catalogueStatus === "offline" ? "The music collection is temporarily unavailable." : "No playable tracks in this category yet."; libraryResults.appendChild(p); return; }
     for (const song of matches) {
       const row = document.createElement("article"); row.className = "library-row";
+      const isCurrent = currentTrack?.id === song.id;
+      const isPlaying = isCurrent && document.body.classList.contains("is-playing");
+      if (isCurrent) row.classList.add("is-current");
+      if (isPlaying) row.classList.add("is-playing");
       const select = document.createElement("button"); select.type = "button"; select.className = "library-song-select";
-      select.setAttribute("aria-label", `Play ${song.title} by ${song.artist || "Retro Radio Collection"}`);
-      select.innerHTML = `<span class="library-song-copy"><strong>${escapeHtml(song.title)}</strong><small>${escapeHtml(song.artist || "Retro Radio Collection")}</small></span><span class="library-play" aria-hidden="true">Play</span>`;
+      select.setAttribute("aria-label", `${isPlaying ? "Now playing" : isCurrent ? "Selected" : "Play"} ${song.title} by ${song.artist || "Retro Radio Collection"}`);
+      if (isCurrent) select.setAttribute("aria-current", "true");
+      select.innerHTML = `<span class="library-song-copy"><strong>${escapeHtml(song.title)}</strong><small>${escapeHtml(song.artist || "Retro Radio Collection")}</small></span><span class="library-play" aria-hidden="true"><span class="track-equalizer"><i></i><i></i><i></i></span>${isPlaying ? "Playing" : isCurrent ? "Selected" : "Play"}</span>`;
       select.addEventListener("click", () => { queue.select(song.id); setCurrentTrack(song, false); requestPlayback(true); });
       const favourite = document.createElement("button"); favourite.type = "button"; favourite.className = "library-favourite";
       const isFavourite = favouriteIds.includes(song.id);
@@ -323,6 +328,7 @@
     audioPlayer.src = source.url;
     audioPlayer.load();
     updateTransport();
+    renderLibrary();
     if (autoplay) requestPlayback(false);
   }
 
@@ -453,6 +459,7 @@
     playbackState.textContent = "Now playing";
     if (heroListenLabel) heroListenLabel.textContent = "Pause Listening";
     document.body.classList.add("is-playing");
+    renderLibrary();
     hideAutoplayPrompt();
     playIcon.innerHTML = '<path d="M7 5h4v14H7Zm7 0h4v14h-4Z"/>';
     updateTransport();
@@ -462,6 +469,7 @@
     playbackState.textContent = "Paused";
     if (heroListenLabel) heroListenLabel.textContent = "Resume Listening";
     document.body.classList.remove("is-playing");
+    renderLibrary();
     playIcon.innerHTML = '<path d="M8 5l11 7-11 7Z"/>';
     updateTransport();
   });
